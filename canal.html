@@ -364,13 +364,13 @@ function pintar() {
     return b;
   }));
   let lista;
-  if (aba === "novos") lista = videos.slice(0, 12);
+  if (aba === "novos") lista = videos;
   else if (aba === "ano") lista = videos.filter((v) => new Date(v.publishedAt).getFullYear() === ANO);
   else if (aba === "antigos") lista = [...videos].sort((a, b) => a.publishedAt.localeCompare(b.publishedAt)).slice(0, 48);
   else lista = videos.filter((v) => JOGOS[aba].test(v.title));
   $("grid").replaceChildren(...lista.map(card));
   if (!lista.length && !ocupado) $("grid").textContent = "Nada por aqui ainda.";
-  $("maisBtn").hidden = fim || aba === "novos";
+  $("maisBtn").hidden = fim;
 }
 
 function card(s) {
