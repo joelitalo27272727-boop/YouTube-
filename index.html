@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Meu Site de Vídeos</title>
+<link rel="preconnect" href="https://www.youtube.com">
+<link rel="preconnect" href="https://i.ytimg.com">
+<link rel="preconnect" href="https://www.googleapis.com">
 <style>
   :root { --bg:#0b0b0d; --surface:#161618; --text:#f2f2f2; --muted:#9a9aa2; --accent:#ff3b3b; }
   * { box-sizing: border-box; }
@@ -142,12 +145,27 @@
   .row .spacer { flex: 1; }
   #vol { width: 100px; accent-color: var(--text); }
 
-  /* Tela cheia total: o modal inteiro vira a tela */
+  /* ---------- Tela cheia total: o vídeo cobre a tela inteira sem deformar ---------- */
   #playerModal:fullscreen { background: #000; }
   #playerModal:fullscreen .pm-top { display: none; }
-  #playerModal:fullscreen .pm-stage { padding: 0; }
-  #playerModal:fullscreen .pm-video { max-width: none; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
-  #playerModal:fullscreen .controls { max-width: none; transition: opacity .3s; }
+  #playerModal:fullscreen .pm-stage { position: absolute; inset: 0; padding: 0; overflow: hidden; }
+  #playerModal:fullscreen .pm-video {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    max-width: none; aspect-ratio: auto; border-radius: 0; overflow: hidden;
+  }
+  /* Mantém 16:9 e cobre a tela: se a tela for mais larga ou mais alta, o excesso é cortado */
+  #playerModal:fullscreen .pm-video iframe {
+    top: 50%; left: 50%; right: auto; bottom: auto;
+    transform: translate(-50%, -50%);
+    width: max(100vw, calc(100vh * 16 / 9));
+    height: max(100vh, calc(100vw * 9 / 16));
+  }
+  #playerModal:fullscreen .controls {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 4;
+    max-width: none; padding: 30px 24px 18px;
+    background: linear-gradient(transparent, rgba(0,0,0,.85));
+    transition: opacity .3s;
+  }
   #playerModal:fullscreen.ocultar-controles .controls { opacity: 0; pointer-events: none; }
 
   .hero.sem-video video { display: none; }
@@ -470,7 +488,7 @@
             ifr = document.createElement("iframe");
             ifr.allow = "autoplay; encrypted-media; picture-in-picture";
             ifr.src = `https://www.youtube.com/embed/${encodeURIComponent(en.target.dataset.id)}`
-              + "?playsinline=1&rel=0&modestbranding=1&autoplay=1&controls=0&fs=0&iv_load_policy=3";
+              + "?playsinline=1&rel=0&modestbranding=1&autoplay=1&controls=0&fs=0&iv_load_policy=3&vq=hd1080";
             frame.prepend(ifr);
           }
         } else if (ifr) {
@@ -485,6 +503,7 @@
   const modal = $("playerModal");
   let ytPlayer = null, playerPronto = false, idPendente = null, timer = null;
 
+  // Carrega a API do YouTube logo no início, para o player estar pronto antes do clique
   const tag = document.createElement("script");
   tag.src = "https://www.youtube.com/iframe_api";
   document.head.appendChild(tag);
@@ -509,8 +528,17 @@
     store.set("historico", historico);
   }
 
+  // Pede a melhor qualidade disponível (o YouTube pode ignorar o pedido)
+  function pedirQualidade() {
+    try { ytPlayer.setPlaybackQuality("hd1080"); } catch {}
+  }
+
   function criarOuTrocar(videoId) {
-    if (ytPlayer && playerPronto) { ytPlayer.loadVideoById(videoId); return; }
+    if (ytPlayer && playerPronto) {
+      ytPlayer.loadVideoById(videoId);
+      pedirQualidade();
+      return;
+    }
     if (ytPlayer) return; // ainda carregando: onReady toca o vídeo pendente
     ytPlayer = new YT.Player("ytPlayer", {
       videoId,
@@ -520,6 +548,7 @@
           playerPronto = true;
           if (idPendente) ytPlayer.loadVideoById(idPendente);
           ytPlayer.setVolume(Number($("vol").value));
+          pedirQualidade();
         },
         onStateChange: (e) => {
           $("playBtn").textContent = e.data === YT.PlayerState.PLAYING ? "❚❚" : "▶";
@@ -614,6 +643,7 @@
     }
   });
 
+  // Atualiza a barra a cada 250 ms para ela acompanhar o vídeo sem atraso visível
   function iniciarTimer() {
     pararTimer();
     timer = setInterval(() => {
@@ -625,7 +655,7 @@
       if (document.activeElement !== seek) seek.value = atual;
       $("tempo").textContent = `${formatar(atual)} / ${formatar(total)}`;
       atualizarMudo();
-    }, 500);
+    }, 250);
   }
 
   function pararTimer() { clearInterval(timer); timer = null; }
