@@ -90,24 +90,16 @@
     font-size: 15px; margin: 10px 12px 4px; line-height: 1.3;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   }
-  .card p { font-size: 13px; color: var(--muted); margin: 0 12px 12px; }
+  .card .canal-link { font-size: 13px; color: var(--muted); margin: 0 12px 12px; cursor: pointer; display: inline-block; }
+  .card .canal-link:hover { color: var(--text); text-decoration: underline; }
 
-  /* Coraçãozinho */
-  .heart {
-    position: absolute; top: 8px; right: 8px; z-index: 3;
-    width: 36px; height: 36px; border-radius: 50%; border: none;
-    background: rgba(0,0,0,.6); color: #fff; font-size: 18px; cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .heart.on { color: var(--accent); }
-
-  /* ---------- Shorts ---------- */
+  /* ---------- Shorts (um por tela, rolagem grudada) ---------- */
   .shorts-feed {
     height: calc(100vh - 66px); overflow-y: auto;
-    scroll-snap-type: y mandatory; background: #000;
+    scroll-snap-type: y mandatory; overscroll-behavior: contain; background: #000;
   }
   .short {
-    height: calc(100vh - 66px); scroll-snap-align: start;
+    height: calc(100vh - 66px); scroll-snap-align: start; scroll-snap-stop: always;
     display: flex; align-items: center; justify-content: center;
   }
   .short-frame {
@@ -116,14 +108,12 @@
   }
   .short-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   .short-info {
-    position: absolute; left: 14px; right: 70px; bottom: 16px; z-index: 2;
+    position: absolute; left: 14px; right: 14px; bottom: 16px; z-index: 2;
     display: flex; flex-direction: column; gap: 4px; pointer-events: none;
     text-shadow: 0 1px 4px rgba(0,0,0,.8);
   }
   .short-info strong { font-size: 15px; }
   .short-info span { font-size: 13px; color: #ddd; }
-  .short-acoes { position: absolute; right: 12px; bottom: 16px; z-index: 3; }
-  .short-acoes .heart { position: static; }
 
   /* ---------- Player próprio (modal) ---------- */
   #playerModal {
@@ -157,9 +147,9 @@
   #playerModal:fullscreen .pm-top { display: none; }
   #playerModal:fullscreen .pm-stage { padding: 0; }
   #playerModal:fullscreen .pm-video { max-width: none; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
-  #playerModal:fullscreen .controls { max-width: none; }
+  #playerModal:fullscreen .controls { max-width: none; transition: opacity .3s; }
+  #playerModal:fullscreen.ocultar-controles .controls { opacity: 0; pointer-events: none; }
 
-  /* Se o vídeo de fundo não carregar */
   .hero.sem-video video { display: none; }
 
   @media (max-width: 640px) {
@@ -178,7 +168,6 @@
   <nav class="nav">
     <button class="nav-btn ativa" data-view="home">Início</button>
     <button class="nav-btn" data-view="shorts">Shorts</button>
-    <button class="nav-btn" data-view="likes">♥ Curtidos</button>
   </nav>
   <form id="searchForm">
     <input id="q" type="search" placeholder="Pesquisar vídeos..." autocomplete="off" required>
@@ -194,7 +183,7 @@
     </video>
     <div class="hero-content">
       <h2>Bem-vindo ao Meu Site</h2>
-      <p>Assista aos vídeos que você procura. Curta o que gostar e o site vai te mostrar mais do que combina com você.</p>
+      <p>Assista aos vídeos que você procura, sem depender de nenhuma outra plataforma.</p>
       <button class="btn" id="assistirBtn">Assistir</button>
       <button class="btn ghost" id="somBtn">Ativar som</button>
     </div>
@@ -210,12 +199,6 @@
 <!-- ===== Shorts ===== -->
 <main id="view-shorts" class="view">
   <div class="shorts-feed" id="shortsFeed"></div>
-</main>
-
-<!-- ===== Curtidos ===== -->
-<main id="view-likes" class="view">
-  <section class="lista"><h2>Seus vídeos curtidos ♥</h2></section>
-  <div class="grid" id="gridCurtidos"></div>
 </main>
 
 <!-- ===== Player próprio ===== -->
@@ -236,7 +219,6 @@
       <button class="icon-btn" id="playBtn" aria-label="Reproduzir ou pausar">▶</button>
       <span class="tempo" id="tempo">0:00 / 0:00</span>
       <span class="spacer"></span>
-      <button class="icon-btn" id="heartPlayer" aria-label="Curtir">♡</button>
       <button class="icon-btn" id="muteBtn" aria-label="Mudo">🔊</button>
       <input id="vol" type="range" min="0" max="100" value="100" aria-label="Volume">
       <button class="icon-btn" id="fullBtn" aria-label="Tela cheia">⛶</button>
@@ -246,12 +228,12 @@
 
 <script>
   // ============================================================
-  // Cole a SUA NOVA chave de API. Restrinja-a no Google Cloud
-  // (referenciador HTTP + somente YouTube Data API v3).
+  // Cole aqui a SUA NOVA chave de API.
+  // Restrinja-a no Google Cloud (referenciador HTTP + YouTube Data API v3).
   // ============================================================
   const API_KEY = "AIzaSyBofqw1uAZWX0k0yqsgzx7piwYAgL4Wf8A";
-  const API = "https://www.googleapis.com/youtube/v3/";
 
+  const API = "https://www.googleapis.com/youtube/v3/";
   const $ = (id) => document.getElementById(id);
 
   // ---------- Armazenamento local (provisório, até existir o banco de dados) ----------
@@ -259,7 +241,6 @@
     get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
   };
-  let curtidos = store.get("curtidos", []);
   let historico = store.get("historico", []);
   let buscas = store.get("buscas", []);
   let listaAtual = [];
@@ -282,6 +263,7 @@
       id,
       title: s.title || "",
       channel: s.channelTitle || "",
+      channelId: s.channelId || "",
       thumb: (t.high || t.medium || t.default || {}).url || ""
     };
   }
@@ -291,45 +273,13 @@
     viewAtiva = nome;
     document.querySelectorAll(".view").forEach((v) => v.classList.toggle("ativa", v.id === "view-" + nome));
     document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("ativa", b.dataset.view === nome));
-    if (nome === "likes") renderCurtidos();
     if (nome === "shorts") carregarShorts();
     if (nome === "home") carregarInicio();
     window.scrollTo(0, 0);
   }
   document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => mostrarView(b.dataset.view)));
 
-  // ---------- Coraçãozinho ----------
-  const isCurtido = (id) => curtidos.some((v) => v.id === id);
-
-  function alternarCurtida(v) {
-    if (isCurtido(v.id)) curtidos = curtidos.filter((x) => x.id !== v.id);
-    else curtidos.unshift({ id: v.id, title: v.title, channel: v.channel, thumb: v.thumb });
-    store.set("curtidos", curtidos);
-    atualizarCoracoes();
-    if (viewAtiva === "likes") renderCurtidos();
-  }
-
-  function botaoCoracao(v) {
-    const b = document.createElement("button");
-    b.className = "heart";
-    b.dataset.id = v.id;
-    b.setAttribute("aria-label", "Curtir");
-    b.addEventListener("click", (e) => { e.stopPropagation(); alternarCurtida(v); });
-    marcarCoracao(b, isCurtido(v.id));
-    return b;
-  }
-
-  function marcarCoracao(el, on) {
-    el.textContent = on ? "♥" : "♡";
-    el.classList.toggle("on", on);
-  }
-
-  function atualizarCoracoes() {
-    document.querySelectorAll(".heart").forEach((b) => marcarCoracao(b, isCurtido(b.dataset.id)));
-    if (playerAtual) marcarCoracao($("heartPlayer"), isCurtido(playerAtual.id));
-  }
-
-  // ---------- Algoritmo: interesses a partir de curtidas, histórico e buscas ----------
+  // ---------- Algoritmo: interesses a partir de histórico e buscas ----------
   const STOP = new Set(["para","com","como","uma","uns","dos","das","que","não","mais","por","sobre","ao","vivo","video","vídeo","youtube","shorts","this","with","from","the","and"]);
 
   function termosInteresse() {
@@ -340,8 +290,7 @@
           if (p.length > 3 && !STOP.has(p)) cont[p] = (cont[p] || 0) + peso;
         });
     };
-    curtidos.forEach((v) => somar(v.title + " " + v.channel, 3));
-    historico.forEach((v) => somar(v.title + " " + v.channel, 1));
+    historico.forEach((v) => somar((v.title || "") + " " + (v.channel || ""), 1));
     buscas.forEach((b) => somar(b, 2));
     return Object.entries(cont).sort((a, b) => b[1] - a[1]).slice(0, 4).map((e) => e[0]);
   }
@@ -371,7 +320,6 @@
     } catch (err) { setMsg("Erro: " + err.message); }
   }
 
-  // Busca e mostra. Retorna true se encontrou algo.
   async function buscar(termo, titulo, registrar = true) {
     if (registrar) registrarBusca(termo);
     $("tituloPrincipal").textContent = titulo || `Resultados para "${termo}"`;
@@ -399,10 +347,20 @@
     listaAtual = lista;
     const grid = $("gridPrincipal");
     grid.innerHTML = "";
-    lista.forEach((v) => grid.appendChild(criarCard(v, abrirPlayer)));
+    lista.forEach((v) => grid.appendChild(criarCard(v)));
   }
 
-  function criarCard(v, onPlay) {
+  // Abre o canal em nova aba e o vídeo no nosso player
+  function abrirVideo(v) {
+    if (v.channelId) abrirCanal(v.channelId);
+    abrirPlayer(v);
+  }
+
+  function abrirCanal(channelId) {
+    window.open("canal.html?id=" + encodeURIComponent(channelId), "_blank");
+  }
+
+  function criarCard(v) {
     const card = document.createElement("div");
     card.className = "card";
 
@@ -414,20 +372,26 @@
     img.loading = "lazy";
     const icon = document.createElement("div");
     icon.className = "play-icon";
-    wrap.append(img, icon, botaoCoracao(v));
+    wrap.append(img, icon);
 
     const h3 = document.createElement("h3");
     h3.textContent = v.title;
-    const p = document.createElement("p");
-    p.textContent = v.channel;
 
-    card.append(wrap, h3, p);
-    card.addEventListener("click", () => onPlay(v));
+    const canal = document.createElement("span");
+    canal.className = "canal-link";
+    canal.textContent = v.channel;
+    canal.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (v.channelId) abrirCanal(v.channelId);
+    });
+
+    card.append(wrap, h3, canal);
+    card.addEventListener("click", () => abrirVideo(v));
     return card;
   }
 
   $("assistirBtn").addEventListener("click", () => {
-    if (listaAtual.length) abrirPlayer(listaAtual[0]);
+    if (listaAtual.length) abrirVideo(listaAtual[0]);
     else $("gridPrincipal").scrollIntoView({ behavior: "smooth" });
   });
 
@@ -442,7 +406,7 @@
   // ---------- Vídeo de fundo ----------
   const hero = $("hero"), heroVideo = $("heroVideo"), somBtn = $("somBtn");
   heroVideo.addEventListener("error", () => hero.classList.add("sem-video"));
-  heroVideo.play().catch(() => {}); // se o navegador bloquear, o loop mudo inicia quando possível
+  heroVideo.play().catch(() => {});
   somBtn.addEventListener("click", () => {
     heroVideo.muted = !heroVideo.muted;
     somBtn.textContent = heroVideo.muted ? "Ativar som" : "Desativar som";
@@ -489,16 +453,12 @@
     c.textContent = v.channel;
     info.append(h, c);
 
-    const acoes = document.createElement("div");
-    acoes.className = "short-acoes";
-    acoes.appendChild(botaoCoracao(v));
-
-    frame.append(info, acoes);
+    frame.appendChild(info);
     el.appendChild(frame);
     return el;
   }
 
-  // Só carrega o player do short que está na tela; os outros são liberados
+  // Só carrega o short que está na tela; sem barra de progresso e sem botão de tela cheia
   function observarShorts() {
     if (observer) observer.disconnect();
     observer = new IntersectionObserver((entries) => {
@@ -508,9 +468,9 @@
         if (en.isIntersecting && en.intersectionRatio >= 0.6) {
           if (!ifr) {
             ifr = document.createElement("iframe");
-            ifr.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
-            ifr.allowFullscreen = true;
-            ifr.src = `https://www.youtube.com/embed/${encodeURIComponent(en.target.dataset.id)}?playsinline=1&rel=0&modestbranding=1&autoplay=1`;
+            ifr.allow = "autoplay; encrypted-media; picture-in-picture";
+            ifr.src = `https://www.youtube.com/embed/${encodeURIComponent(en.target.dataset.id)}`
+              + "?playsinline=1&rel=0&modestbranding=1&autoplay=1&controls=0&fs=0&iv_load_policy=3";
             frame.prepend(ifr);
           }
         } else if (ifr) {
@@ -521,20 +481,9 @@
     document.querySelectorAll(".short").forEach((el) => observer.observe(el));
   }
 
-  // ---------- Curtidos ----------
-  function renderCurtidos() {
-    const g = $("gridCurtidos");
-    g.innerHTML = "";
-    if (!curtidos.length) {
-      g.innerHTML = '<p class="empty">Você ainda não curtiu nenhum vídeo. Toque no ♡ dos vídeos para salvá-los aqui.</p>';
-      return;
-    }
-    curtidos.forEach((v) => g.appendChild(criarCard(v, abrirPlayer)));
-  }
-
   // ---------- Player próprio (controles nossos, vídeo pelo player oficial do YouTube) ----------
   const modal = $("playerModal");
-  let ytPlayer = null, playerPronto = false, idPendente = null, timer = null, playerAtual = null;
+  let ytPlayer = null, playerPronto = false, idPendente = null, timer = null;
 
   const tag = document.createElement("script");
   tag.src = "https://www.youtube.com/iframe_api";
@@ -545,20 +494,18 @@
   }
 
   function abrirPlayer(v) {
-    playerAtual = v;
-    $("pmTitulo").textContent = v.title;
+    $("pmTitulo").textContent = v.title || "";
     modal.classList.add("aberto");
     document.body.style.overflow = "hidden";
     registrarHistorico(v);
     idPendente = v.id;
     if (window.YT && YT.Player) criarOuTrocar(v.id);
-    marcarCoracao($("heartPlayer"), isCurtido(v.id));
     iniciarTimer();
+    entrarTelaCheia();
   }
 
   function registrarHistorico(v) {
-    historico = [{ id: v.id, title: v.title, channel: v.channel, thumb: v.thumb },
-                 ...historico.filter((x) => x.id !== v.id)].slice(0, 50);
+    historico = [{ id: v.id, title: v.title, channel: v.channel }, ...historico.filter((x) => x.id !== v.id)].slice(0, 50);
     store.set("historico", historico);
   }
 
@@ -582,12 +529,11 @@
   }
 
   function fecharPlayer() {
-    if (document.fullscreenElement) document.exitFullscreen();
+    sairTelaCheia();
     modal.classList.remove("aberto");
     document.body.style.overflow = "";
     if (playerPronto) ytPlayer.stopVideo();
     pararTimer();
-    playerAtual = null;
   }
 
   $("fecharBtn").addEventListener("click", fecharPlayer);
@@ -625,24 +571,47 @@
     $("muteBtn").textContent = playerPronto && ytPlayer.isMuted() ? "🔇" : "🔊";
   }
 
-  $("heartPlayer").addEventListener("click", () => {
-    if (playerAtual) alternarCurtida(playerAtual);
-  });
+  // ---------- Tela cheia total, com a barra que some sozinha ----------
+  let ocultarTimer = null;
 
-  // Tela cheia total: o modal inteiro ocupa a tela e, no celular, gira para paisagem
-  $("fullBtn").addEventListener("click", async () => {
+  async function entrarTelaCheia() {
     try {
-      if (document.fullscreenElement) {
-        await document.exitFullscreen();
-      } else {
-        await modal.requestFullscreen();
-        await screen.orientation?.lock?.("landscape");
-      }
-    } catch (err) { /* navegador sem suporte: segue sem girar */ }
+      await modal.requestFullscreen();
+      await screen.orientation?.lock?.("landscape");
+    } catch (err) { /* sem suporte ou sem gesto do usuário: segue normal */ }
+  }
+
+  async function sairTelaCheia() {
+    try { if (document.fullscreenElement) await document.exitFullscreen(); } catch {}
+  }
+
+  // Mostra a barra e, em tela cheia, agenda para escondê-la depois de 2,5 s
+  function mostrarControles() {
+    modal.classList.remove("ocultar-controles");
+    clearTimeout(ocultarTimer);
+    if (document.fullscreenElement) {
+      ocultarTimer = setTimeout(() => modal.classList.add("ocultar-controles"), 2500);
+    }
+  }
+
+  modal.addEventListener("mousemove", mostrarControles);
+  modal.addEventListener("touchstart", mostrarControles, { passive: true });
+  $("clickLayer").addEventListener("click", mostrarControles);
+
+  $("fullBtn").addEventListener("click", () => {
+    if (document.fullscreenElement) sairTelaCheia();
+    else entrarTelaCheia();
   });
 
   document.addEventListener("fullscreenchange", () => {
-    if (!document.fullscreenElement) { try { screen.orientation?.unlock?.(); } catch {} }
+    if (document.fullscreenElement) {
+      mostrarControles();
+    } else {
+      // Saiu da tela cheia: a barra volta a ficar sempre visível
+      clearTimeout(ocultarTimer);
+      modal.classList.remove("ocultar-controles");
+      try { screen.orientation?.unlock?.(); } catch {}
+    }
   });
 
   function iniciarTimer() {
@@ -670,7 +639,12 @@
   }
 
   // ---------- Início ----------
+  // Se a página foi aberta a partir de um vídeo do canal (index.html?v=ID), toca esse vídeo
+  const parametros = new URLSearchParams(location.search);
   carregarInicio();
+  if (parametros.get("v")) {
+    abrirPlayer({ id: parametros.get("v"), title: parametros.get("t") || "" });
+  }
 </script>
 </body>
 </html>
