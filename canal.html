@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Canal · Meu Site</title>
+<title>Canal · AurumPlay</title>
 
 <style>
 :root {
@@ -176,47 +176,25 @@ h2 {
 }
   .inscrever { display:block; margin:0 12px 12px; padding:7px 14px; border:0; border-radius:18px; background:var(--accent); color:#fff; font-weight:600; cursor:pointer; pointer-events:auto; }
   .inscrever.sim { background:#333; }
+.abas{display:flex;gap:8px;overflow-x:auto;padding:20px 24px 8px}
+.abas button{white-space:nowrap;border:1px solid #333;background:var(--surface);color:var(--text);padding:8px 14px;border-radius:18px;cursor:pointer}
+.abas button.ativa{background:var(--accent);border-color:var(--accent)}
+.inscrever{margin:0}
 </style>
 </head>
 
 <body>
-
-<header>
-  <a class="logo" href="index.html">Meu<span>Site</span></a>
-</header>
-
+<header><a class="logo" href="index.html">Aurum<span>Play</span></a></header>
 <div class="banner" id="banner"></div>
-
 <section class="perfil">
   <img class="avatar" id="avatar" alt="Foto do canal">
-
-  <div class="info">
-    <h1 id="nome">Carregando canal...</h1>
-    <p class="stats" id="stats"></p>
-
-    <p class="aviso">
-      Dislikes: o YouTube não disponibiliza mais a contagem pública
-      de dislikes pela API. Os likes aparecem quando estão disponíveis.
-    </p>
-  </div>
+  <div class="info"><h1 id="nome">Carregando canal...</h1><p class="stats" id="stats"></p></div>
 </section>
-
-<h2>Vídeos</h2>
-
+<nav class="abas" id="abas"></nav>
 <div id="msg"></div>
 <div class="grid" id="grid"></div>
-
-<div class="mais">
-  <button id="maisBtn" hidden>Carregar mais</button>
-</div>
-
+<div class="mais"><button id="maisBtn" hidden>Cavar mais fundo</button></div>
 <script>
-/* =====================================
-   CONFIGURAÇÃO DA API DO YOUTUBE
-
-   Restrinja a chave ao endereço do site no Google Cloud
-===================================== */
-
 // ---------- Supabase (a chave abaixo é a pública "anon"; a do YouTube fica no banco) ----------
   const SB_URL = "https://cdxjtdixdkfefgxvbkeo.supabase.co/functions/v1/api";
   const SB_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNkeGp0ZGl4ZGtmZWZneHZia2VvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxMzc5MzYsImV4cCI6MjExMzcxMzkzNn0.ejbT0GTuvPVPJ5uB5cb84ehP4JesgbQJc85b2zyY7QM";
@@ -271,247 +249,80 @@ h2 {
     return b;
   }
 
-/* =====================================
-   CONFIGURAÇÕES DO CANAL
-===================================== */
-
 const idUrl = new URLSearchParams(location.search).get("id") || "";
 const canalId = /^UC[\w-]{22}$/.test(idUrl) ? idUrl : null;
+const $ = (id) => document.getElementById(id);
+const ANO = new Date().getFullYear();
+const JOGOS = { "Roblox": /roblox|blox fruits|brookhaven/i, "Minecraft": /minecraft/i, "Free Fire": /free ?fire/i, "Fortnite": /fortnite/i,
+  "GTA": /\bgta\b/i, "Valorant": /valorant/i, "Counter-Strike": /counter.?strike|\bcs2\b|cs:? ?go/i, "League of Legends": /league of legends|\blol\b/i,
+  "Brawl Stars": /brawl stars/i, "Clash Royale": /clash royale/i, "EA FC / FIFA": /\bfifa\b|\bea ?fc\b|\befootball\b/i, "Call of Duty": /call of duty|warzone|\bcod\b/i, "Among Us": /among us/i };
+let videos = [], proxima = "", fim = false, aba = "novos", ocupado = false;
 
-
-const $ = id => document.getElementById(id);
-
-const fmtCompacto = new Intl.NumberFormat("pt-BR", {
-  notation:"compact",
-  maximumFractionDigits:1
-});
-
-const fmtInteiro = new Intl.NumberFormat("pt-BR");
-
-let proximaPagina = null;
-let carregando = false;
-
-function setMsg(texto) {
-  $("msg").textContent = texto;
-}
-
-/* =====================================
-   REQUISIÇÃO DA API
-===================================== */
-
-async function api(endpoint, params) {
-
-  return servidor({ a: "yt", endpoint, params });
-}
-
-/* =====================================
-   CARREGAR INFORMAÇÕES DO CANAL
-===================================== */
-
-async function carregarCanal() {
-
-  if (!canalId) {
-    $("nome").textContent = "Canal não informado";
-    setMsg("Adicione o ID do canal na URL.");
-    return;
-  }
-
+async function carregar(paginas) {
+  if (ocupado || fim) return;
+  ocupado = true;
   try {
-
-    const data = await api("channels", {
-      part:"snippet,statistics,brandingSettings",
-      id:canalId
-    });
-
-    const c = data.items?.[0];
-
-    if (!c) {
-      $("nome").textContent = "Canal não encontrado";
-      setMsg("Verifique o ID do canal.");
-      return;
+    for (let n = 0; n < paginas && !fim; n++) {
+      $("msg").textContent = "Carregando vídeos... " + videos.length;
+      const p = { part: "snippet", playlistId: "UU" + canalId.slice(2), maxResults: "50" };
+      if (proxima) p.pageToken = proxima;
+      const d = await servidor({ a: "yt", endpoint: "playlistItems", params: p });
+      videos.push(...d.items.map((x) => x.snippet));
+      proxima = d.nextPageToken || ""; fim = !proxima;
     }
+    $("msg").textContent = "";
+  } catch (e) { $("msg").textContent = "Erro: " + e.message; }
+  ocupado = false;
+  pintar();
+}
 
-    document.title = c.snippet.title + " · Meu Site";
+function pintar() {
+  const jogos = Object.keys(JOGOS).filter((j) => videos.some((v) => JOGOS[j].test(v.title)));
+  const abas = [["novos", "🔥 Acabou de sair"], ["ano", "📅 Safra " + ANO], ["antigos", "🕰️ Cápsula do tempo"], ...jogos.map((j) => [j, "🎮 " + j])];
+  $("abas").replaceChildren(...abas.map(([k, t]) => {
+    const b = document.createElement("button"); b.textContent = t; b.className = k === aba ? "ativa" : "";
+    b.onclick = async () => { aba = k; pintar(); if (k === "antigos") await carregar(20); };
+    return b;
+  }));
+  let lista;
+  if (aba === "novos") lista = videos.slice(0, 12);
+  else if (aba === "ano") lista = videos.filter((v) => new Date(v.publishedAt).getFullYear() === ANO);
+  else if (aba === "antigos") lista = [...videos].sort((a, b) => a.publishedAt.localeCompare(b.publishedAt)).slice(0, 48);
+  else lista = videos.filter((v) => JOGOS[aba].test(v.title));
+  $("grid").replaceChildren(...lista.map(card));
+  if (!lista.length && !ocupado) $("grid").textContent = "Nada por aqui ainda.";
+  $("maisBtn").hidden = fim || aba === "novos";
+}
 
+function card(s) {
+  const a = document.createElement("a"); a.className = "card";
+  a.href = "index.html?v=" + encodeURIComponent(s.resourceId.videoId) + "&t=" + encodeURIComponent(s.title);
+  const img = document.createElement("img"); img.src = (s.thumbnails.medium || s.thumbnails.default)?.url || ""; img.alt = ""; img.loading = "lazy";
+  const h = document.createElement("h3"); h.textContent = s.title;
+  const m = document.createElement("div"); m.className = "meta"; m.textContent = new Date(s.publishedAt).toLocaleDateString("pt-BR");
+  a.append(img, h, m);
+  return a;
+}
+
+$("maisBtn").onclick = () => carregar(10);
+
+(async () => {
+  if (!canalId) { $("nome").textContent = "Canal não informado"; return; }
+  try {
+    const d = await servidor({ a: "yt", endpoint: "channels", params: { part: "snippet,statistics,brandingSettings", id: canalId } });
+    const c = d.items?.[0];
+    if (!c) { $("nome").textContent = "Canal não encontrado"; return; }
+    document.title = c.snippet.title + " · AurumPlay";
     $("nome").textContent = c.snippet.title;
+    $("avatar").src = (c.snippet.thumbnails.high || c.snippet.thumbnails.default).url;
+    const banner = c.brandingSettings?.image?.bannerExternalUrl;
+    if (banner) $("banner").style.background = `url("${banner}") center/cover`;
+    const n = Number(c.statistics.subscriberCount || 0).toLocaleString("pt-BR", { notation: "compact" });
+    $("stats").textContent = n + " inscritos · " + c.statistics.videoCount + " vídeos";
     $("stats").after(botaoInscrever(c.id, c.snippet.title));
-
-    const thumbnails = c.snippet.thumbnails;
-
-    $("avatar").src =
-      (thumbnails.high ||
-       thumbnails.medium ||
-       thumbnails.default).url;
-
-    const banner =
-      c.brandingSettings?.image?.bannerExternalUrl;
-
-    if (banner) {
-      $("banner").style.backgroundImage =
-        `url("${banner}")`;
-      $("banner").style.backgroundSize = "cover";
-      $("banner").style.backgroundPosition = "center";
-    }
-
-    const st = c.statistics;
-
-    const inscritos = st.hiddenSubscriberCount
-      ? "inscritos ocultos"
-      : fmtCompacto.format(Number(st.subscriberCount)) + " inscritos";
-
-    $("stats").textContent =
-      `${inscritos} · ${fmtInteiro.format(Number(st.videoCount))} vídeos`;
-
-  } catch (err) {
-
-    setMsg("Erro ao carregar canal: " + err.message);
-
-  }
-}
-
-/* =====================================
-   CARREGAR VÍDEOS
-===================================== */
-
-async function carregarVideos() {
-
-  if (!canalId || carregando) return;
-
-  carregando = true;
-  $("maisBtn").hidden = true;
-
-  setMsg("Carregando vídeos...");
-
-  try {
-
-    const p = {
-      part:"snippet",
-      channelId:canalId,
-      type:"video",
-      order:"date",
-      maxResults:"24"
-    };
-
-    if (proximaPagina) {
-      p.pageToken = proximaPagina;
-    }
-
-    const data = await api("search", p);
-
-    const ids = (data.items || [])
-      .map(i => i.id.videoId)
-      .filter(Boolean);
-
-    proximaPagina = data.nextPageToken || null;
-
-    if (ids.length) {
-
-      const det = await api("videos", {
-        part:"snippet,statistics",
-        id:ids.join(",")
-      });
-
-      det.items
-        .sort((a,b) =>
-          new Date(b.snippet.publishedAt) -
-          new Date(a.snippet.publishedAt)
-        )
-        .forEach(criarCard);
-    }
-
-    const vazio = !$("grid").children.length;
-
-    setMsg(
-      vazio
-        ? "Este canal ainda não tem vídeos."
-        : ""
-    );
-
-    $("maisBtn").hidden = !proximaPagina;
-
-  } catch (err) {
-
-    setMsg("Erro ao carregar vídeos: " + err.message);
-
-  } finally {
-
-    carregando = false;
-
-  }
-}
-
-/* =====================================
-   CRIAR CARTÃO DO VÍDEO
-===================================== */
-
-function criarCard(v) {
-
-  const s = v.snippet;
-  const st = v.statistics || {};
-
-  const a = document.createElement("a");
-
-  a.className = "card";
-
-  a.href =
-    `index.html?v=${encodeURIComponent(v.id)}&t=${encodeURIComponent(s.title)}`;
-
-  const img = document.createElement("img");
-
-  const thumbnails = s.thumbnails;
-
-  img.src =
-    (thumbnails.high ||
-     thumbnails.medium ||
-     thumbnails.default).url;
-
-  img.alt = s.title;
-  img.loading = "lazy";
-
-  const h3 = document.createElement("h3");
-
-  h3.textContent = s.title;
-
-  const meta = document.createElement("div");
-
-  meta.className = "meta";
-
-  const likes = st.likeCount !== undefined
-    ? `👍 ${fmtCompacto.format(Number(st.likeCount))}`
-    : "👍 oculto";
-
-  const views = st.viewCount !== undefined
-    ? `${fmtCompacto.format(Number(st.viewCount))} visualizações`
-    : "";
-
-  const data = new Date(s.publishedAt)
-    .toLocaleDateString("pt-BR");
-
-  meta.textContent =
-    [likes, views, data].filter(Boolean).join(" · ");
-
-  a.append(img, h3, meta);
-
-  $("grid").appendChild(a);
-}
-
-/* =====================================
-   EVENTOS
-===================================== */
-
-$("maisBtn").addEventListener(
-  "click",
-  carregarVideos
-);
-
-/* =====================================
-   INICIALIZAÇÃO
-===================================== */
-
-carregarCanal();
-carregarVideos();
-
+    await carregar(4);
+  } catch (e) { $("msg").textContent = "Erro: " + e.message; }
+})();
 </script>
-
 </body>
 </html>
