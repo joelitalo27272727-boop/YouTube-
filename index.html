@@ -177,6 +177,8 @@
     #searchForm { order: 3; max-width: none; width: 100%; margin-left: 0; }
     .nav-btn { padding: 6px 8px; font-size: 14px; }
   }
+  .inscrever { display:block; margin:0 12px 12px; padding:7px 14px; border:0; border-radius:18px; background:var(--accent); color:#fff; font-weight:600; cursor:pointer; pointer-events:auto; }
+  .inscrever.sim { background:#333; }
 </style>
 </head>
 <body>
@@ -186,6 +188,7 @@
   <nav class="nav">
     <button class="nav-btn ativa" data-view="home">Início</button>
     <button class="nav-btn" data-view="shorts">Shorts</button>
+    <button class="nav-btn" data-view="subs">Inscrições</button>
   </nav>
   <form id="searchForm">
     <input id="q" type="search" placeholder="Pesquisar vídeos..." autocomplete="off" required>
@@ -219,6 +222,13 @@
   <div class="shorts-feed" id="shortsFeed"></div>
 </main>
 
+<main id="view-subs" class="view">
+  <section class="lista"><h2>Inscrições do site</h2></section>
+  <div class="grid" id="gridSite"></div>
+  <section class="lista"><h2>Do meu YouTube</h2><button class="btn" id="ytBtn">Conectar meu YouTube</button></section>
+  <div class="grid" id="gridYT"></div>
+</main>
+
 <!-- ===== Player próprio ===== -->
 <div id="playerModal" role="dialog" aria-modal="true">
   <div class="pm-top">
@@ -249,15 +259,65 @@
   // Cole aqui a SUA NOVA chave de API.
   // Restrinja-a no Google Cloud (referenciador HTTP + YouTube Data API v3).
   // ============================================================
-  const API_KEY = "AIzaSyBofqw1uAZWX0k0yqsgzx7piwYAgL4Wf8A";
+  // ---------- Supabase (a chave abaixo é a pública "anon"; a do YouTube fica no banco) ----------
+  const SB_URL = "https://cdxjtdixdkfefgxvbkeo.supabase.co/functions/v1/api";
+  const SB_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNkeGp0ZGl4ZGtmZWZneHZia2VvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxMzc5MzYsImV4cCI6MjExMzcxMzkzNn0.ejbT0GTuvPVPJ5uB5cb84ehP4JesgbQJc85b2zyY7QM";
+  async function servidor(corpo) {
+    const res = await fetch(SB_URL, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + SB_ANON }, body: JSON.stringify(corpo) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.erro || data.message || res.status);
+    return data;
+  }
+  function ler(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }
+  function gravar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  let device = ler("device");
+  if (!device) { device = crypto.randomUUID(); gravar("device", device); }
+  let inscricoes = ler("inscricoes") || [];
 
-  const API = "https://www.googleapis.com/youtube/v3/";
+  // ---------- Conta do YouTube ----------
+  let ytToken = null, ytCliente = null, ytDepois = null;
+  servidor({ a: "config" }).then(({ clientId }) => {
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client";
+    s.onload = () => { ytCliente = google.accounts.oauth2.initTokenClient({ client_id: clientId,
+      scope: "https://www.googleapis.com/auth/youtube.force-ssl",
+      callback: (r) => { if (r.access_token) { ytToken = r.access_token; if (ytDepois) ytDepois(); } } }); };
+    document.head.append(s);
+  }).catch(() => {});
+  async function youtube(caminho, opcoes = {}) {
+    const res = await fetch("https://www.googleapis.com/youtube/v3/" + caminho, { ...opcoes, headers: { Authorization: "Bearer " + ytToken, "Content-Type": "application/json" } });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || res.status);
+    return data;
+  }
+  function inscrever(channelId) {
+    const fazer = () => youtube("subscriptions?part=snippet", { method: "POST", body: JSON.stringify({ snippet: { resourceId: { kind: "youtube#channel", channelId } } }) })
+      .then(() => alert("Inscrito no seu YouTube também!")).catch((e) => alert("No YouTube: " + e.message));
+    if (ytToken) fazer();
+    else if (ytCliente) { ytDepois = () => { ytDepois = null; fazer(); }; ytCliente.requestAccessToken(); }
+  }
+  function botaoInscrever(id, nome) {
+    const b = document.createElement("button");
+    b.className = "inscrever";
+    const pintar = () => { const s = inscricoes.some((c) => c.id === id); b.textContent = s ? "Inscrito ✓" : "Inscrever-se"; b.classList.toggle("sim", s); };
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const tinha = inscricoes.some((c) => c.id === id);
+      inscricoes = tinha ? inscricoes.filter((c) => c.id !== id) : [{ id, nome }, ...inscricoes].slice(0, 100);
+      gravar("inscricoes", inscricoes);
+      servidor({ a: "save", device, inscricoes }).catch(() => {});
+      pintar();
+      if (!tinha) inscrever(id);
+    });
+    pintar();
+    return b;
+  }
   const $ = (id) => document.getElementById(id);
 
   // ---------- Armazenamento local (provisório, até existir o banco de dados) ----------
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+    set(k, v) { gravar(k, v); servidor({ a: "save", device, [k]: v }).catch(() => {}); }
   };
   let historico = store.get("historico", []);
   let buscas = store.get("buscas", []);
@@ -266,11 +326,7 @@
 
   // ---------- API ----------
   async function api(endpoint, params) {
-    const qs = new URLSearchParams({ ...params, key: API_KEY });
-    const res = await fetch(API + endpoint + "?" + qs);
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error?.message || res.status);
-    return data.items || [];
+    return (await servidor({ a: "yt", endpoint, params })).items || [];
   }
 
   function normalizar(item) {
@@ -293,6 +349,7 @@
     document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("ativa", b.dataset.view === nome));
     if (nome === "shorts") carregarShorts();
     if (nome === "home") carregarInicio();
+    if (nome === "subs") carregarSite();
     window.scrollTo(0, 0);
   }
   document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => mostrarView(b.dataset.view)));
@@ -357,6 +414,7 @@
   function registrarBusca(t) {
     buscas = [t, ...buscas.filter((x) => x !== t)].slice(0, 20);
     store.set("buscas", buscas);
+    shortsCarregados = false; // os shorts seguem a última pesquisa
   }
 
   function setMsg(t) { $("msg").textContent = t; }
@@ -375,7 +433,7 @@
   }
 
   function abrirCanal(channelId) {
-    window.open("canal.html?id=" + encodeURIComponent(channelId), "_blank");
+    window.open("canal.html?id=" + encodeURIComponent(channelId), "_blank", "noopener");
   }
 
   function criarCard(v) {
@@ -404,6 +462,7 @@
     });
 
     card.append(wrap, h3, canal);
+    if (v.channelId) card.append(botaoInscrever(v.channelId, v.channel));
     card.addEventListener("click", () => abrirVideo(v));
     return card;
   }
@@ -419,6 +478,30 @@
     if (!termo) return;
     mostrarView("home");
     buscar(termo);
+  });
+
+  // ---------- Inscrições ----------
+  async function ultimos(canais, grid) {
+    grid.textContent = "Carregando...";
+    const listas = await Promise.all(canais.slice(0, 12).map((c) =>
+      api("playlistItems", { part: "snippet", playlistId: "UU" + c.id.slice(2), maxResults: "4" }).catch(() => [])));
+    const videos = listas.flat().sort((a, b) => b.snippet.publishedAt.localeCompare(a.snippet.publishedAt))
+      .map((x) => normalizar({ id: x.snippet.resourceId.videoId, snippet: { ...x.snippet, channelId: x.snippet.videoOwnerChannelId, channelTitle: x.snippet.videoOwnerChannelTitle } }));
+    grid.replaceChildren(...videos.map(criarCard));
+    if (!videos.length) grid.textContent = "Nenhum vídeo ainda. Inscreva-se em um canal.";
+  }
+  function carregarSite() { ultimos(inscricoes, $("gridSite")); }
+  async function meuYouTube() {
+    try {
+      const d = await youtube("subscriptions?part=snippet&mine=true&maxResults=12&order=relevance");
+      await ultimos(d.items.map((x) => ({ id: x.snippet.resourceId.channelId })), $("gridYT"));
+    } catch (e) { $("gridYT").textContent = "Erro: " + e.message; }
+  }
+  $("ytBtn").addEventListener("click", () => {
+    if (ytToken) return meuYouTube();
+    if (!ytCliente) return alert("Aguarde um instante e toque de novo.");
+    ytDepois = () => { ytDepois = null; meuYouTube(); };
+    ytCliente.requestAccessToken();
   });
 
   // ---------- Vídeo de fundo ----------
@@ -443,7 +526,7 @@
       const termos = termosInteresse().join(" ");
       const itens = await api("search", {
         part: "snippet", type: "video", videoDuration: "short", maxResults: "25",
-        q: "#shorts " + termos
+        q: "#shorts " + (buscas[0] || termos)
       });
       feed.innerHTML = "";
       itens.map(normalizar).filter((v) => v.id).forEach((v) => feed.appendChild(criarShort(v)));
@@ -451,7 +534,7 @@
       observarShorts();
     } catch (err) {
       shortsCarregados = false;
-      feed.innerHTML = `<p class="empty">Erro: ${err.message}</p>`;
+      const p = document.createElement("p"); p.className = "empty"; p.textContent = "Erro: " + err.message; feed.replaceChildren(p);
     }
   }
 
@@ -470,6 +553,7 @@
     const c = document.createElement("span");
     c.textContent = v.channel;
     info.append(h, c);
+    if (v.channelId) info.append(botaoInscrever(v.channelId, v.channel));
 
     frame.appendChild(info);
     el.appendChild(frame);
@@ -671,9 +755,14 @@
   // ---------- Início ----------
   // Se a página foi aberta a partir de um vídeo do canal (index.html?v=ID), toca esse vídeo
   const parametros = new URLSearchParams(location.search);
-  carregarInicio();
-  if (parametros.get("v")) {
-    abrirPlayer({ id: parametros.get("v"), title: parametros.get("t") || "" });
+  servidor({ a: "load", device }).then((d) => {
+    const junta = (a, b, chave) => [...new Map([...(b || []), ...a].map((x) => [chave(x), x])).values()];
+    if (d.historico) historico = junta(historico, d.historico, (x) => x.id);
+    if (d.buscas) buscas = [...new Set([...buscas, ...d.buscas])].slice(0, 20);
+    if (d.inscricoes) { inscricoes = junta(inscricoes, d.inscricoes, (x) => x.id); gravar("inscricoes", inscricoes); }
+  }).catch(() => {}).finally(carregarInicio);
+  if (/^[\w-]{11}$/.test(parametros.get("v") || "")) {
+    abrirPlayer({ id: parametros.get("v"), title: (parametros.get("t") || "").slice(0, 150) });
   }
 </script>
 </body>
