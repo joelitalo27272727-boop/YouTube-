@@ -469,13 +469,53 @@
     await emAlta();
   }
 
+  // ---------- Rolagem sem fim: 50 vídeos por vez ----------
+  const POPULARES = { endpoint: "videos", params: { part: "snippet", chart: "mostPopular", regionCode: "BR", maxResults: "50" } };
+  let fonte = null, carregandoMais = false, rodada = 0;
+
+  async function pagina(f, token) {
+    const d = await servidor({ a: "yt", endpoint: f.endpoint, params: token ? { ...f.params, pageToken: token } : f.params });
+    return { lista: (d.items || []).map(normalizar).filter((v) => v.id), proxima: d.nextPageToken || "" };
+  }
+
+  async function abrirLista(f) {
+    const minha = ++rodada;
+    fonte = null;
+    const p = await pagina(f);
+    if (minha !== rodada) return null;
+    fonte = { ...f, proxima: p.proxima };
+    mostrarLista(p.lista);
+    return p.lista;
+  }
+
+  async function carregarMais() {
+    if (!fonte || carregandoMais || viewAtiva !== "home") return;
+    const minha = rodada;
+    // acabou a pesquisa: continua com os vídeos em alta
+    const f = fonte.proxima ? fonte : fonte.endpoint === "search" ? { ...POPULARES, proxima: "" } : null;
+    if (!f) return;
+    carregandoMais = true;
+    try {
+      const p = await pagina(f, f.proxima);
+      if (minha === rodada) {
+        fonte = { ...f, proxima: p.proxima };
+        const ja = new Set(listaAtual.map((v) => v.id));
+        const novos = p.lista.filter((v) => !ja.has(v.id));
+        listaAtual.push(...novos);
+        $("gridPrincipal").append(...novos.map(criarCard));
+      }
+    } catch (err) { setMsg("Erro: " + err.message); fonte = null; }
+    carregandoMais = false;
+  }
+  addEventListener("scroll", () => {
+    if (innerHeight + scrollY > document.body.scrollHeight - 1200) carregarMais();
+  }, { passive: true });
+
   async function emAlta() {
     setMsg("Carregando...");
     $("tituloPrincipal").textContent = "Em alta no Brasil";
     try {
-      const itens = await api("videos", { part: "snippet", chart: "mostPopular", regionCode: "BR", maxResults: "12" });
-      mostrarLista(itens.map(normalizar));
-      setMsg("");
+      if (await abrirLista(POPULARES)) setMsg("");
     } catch (err) { setMsg("Erro: " + err.message); }
   }
 
@@ -484,9 +524,8 @@
     $("tituloPrincipal").textContent = titulo || `Resultados para "${termo}"`;
     setMsg("Buscando...");
     try {
-      const itens = await api("search", { part: "snippet", type: "video", maxResults: "12", q: termo });
-      const lista = itens.map(normalizar).filter((v) => v.id);
-      mostrarLista(lista);
+      const lista = await abrirLista({ endpoint: "search", params: { part: "snippet", type: "video", maxResults: "50", q: termo } });
+      if (!lista) return true;
       setMsg(lista.length ? "" : "Nenhum vídeo encontrado.");
       return lista.length > 0;
     } catch (err) {
@@ -613,26 +652,42 @@
   let shortsCarregados = false;
   let observer = null;
 
-  async function carregarShorts() {
-    if (shortsCarregados) return;
-    shortsCarregados = true;
-    const feed = $("shortsFeed");
-    feed.innerHTML = '<p class="empty">Carregando shorts...</p>';
+  let shortsProxima = "", shortsQ = "", shortsOcupado = false;
+  async function maisShorts() {
+    if (shortsOcupado) return;
+    shortsOcupado = true;
+    const q = shortsQ;
     try {
-      const termos = termosInteresse().join(" ");
-      const itens = await api("search", {
-        part: "snippet", type: "video", videoDuration: "short", maxResults: "25",
-        q: "#shorts " + (buscas[0] || termos)
-      });
-      feed.innerHTML = "";
-      itens.map(normalizar).filter((v) => v.id).forEach((v) => feed.appendChild(criarShort(v)));
-      if (!feed.children.length) feed.innerHTML = '<p class="empty">Nenhum short encontrado.</p>';
-      observarShorts();
+      const params = { part: "snippet", type: "video", videoDuration: "short", maxResults: "50", q };
+      if (shortsProxima) params.pageToken = shortsProxima;
+      const d = await servidor({ a: "yt", endpoint: "search", params });
+      if (q === shortsQ) {
+        shortsProxima = d.nextPageToken || "";
+        const feed = $("shortsFeed");
+        feed.querySelector(".empty")?.remove();
+        feed.append(...(d.items || []).map(normalizar).filter((v) => v.id).map(criarShort));
+        if (!feed.children.length) feed.innerHTML = '<p class="empty">Nenhum short encontrado.</p>';
+        observarShorts();
+      }
     } catch (err) {
       shortsCarregados = false;
-      const p = document.createElement("p"); p.className = "empty"; p.textContent = "Erro: " + err.message; feed.replaceChildren(p);
+      const p = document.createElement("p"); p.className = "empty"; p.textContent = "Erro: " + err.message; $("shortsFeed").append(p);
     }
+    shortsOcupado = false;
   }
+
+  function carregarShorts() {
+    if (shortsCarregados) return;
+    shortsCarregados = true;
+    shortsProxima = "";
+    shortsQ = "#shorts " + (buscas[0] || termosInteresse().join(" "));
+    $("shortsFeed").innerHTML = '<p class="empty">Carregando shorts...</p>';
+    maisShorts();
+  }
+  $("shortsFeed").addEventListener("scroll", (e) => {
+    const f = e.target;
+    if (shortsProxima && f.scrollTop + f.clientHeight * 4 > f.scrollHeight) maisShorts();
+  }, { passive: true });
 
   function criarShort(v) {
     const el = document.createElement("div");
