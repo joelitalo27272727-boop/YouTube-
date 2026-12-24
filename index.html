@@ -183,7 +183,13 @@
   .dono[hidden] { display:none; }
   .dono img, .canal-box img.foto { width:44px; height:44px; border-radius:50%; border:2px solid var(--accent); object-fit:cover; }
   .canal-box > a { display:flex; align-items:center; gap:10px; margin:0 0 8px; color:var(--text); text-decoration:none; font-weight:600; }
+  .discord { background:#5865f2; color:#fff; border:0; border-radius:18px; padding:8px 14px; font-weight:600; cursor:pointer; margin-left:12px; }
+  .progresso { background:#444; height:4px; margin-bottom:22px; }
+  .progresso[hidden] { display:none; }
+  .progresso i { display:block; height:4px; background:#ff0000; }
+  .progresso small { display:block; padding:2px 12px 0; color:#ff8080; font-size:12px; white-space:nowrap; }
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 </head>
 <body>
 
@@ -278,6 +284,78 @@
   let device = ler("device");
   if (!device) { device = crypto.randomUUID(); gravar("device", device); }
   let inscricoes = ler("inscricoes") || [];
+  // ---------- Login com Discord, sincronização e vídeos assistidos ----------
+  const sb = window.supabase?.createClient("https://cdxjtdixdkfefgxvbkeo.supabase.co", SB_ANON);
+  let assistidos = ler("assistidos") || {};
+  const sessao = async () => (await sb?.auth.getSession())?.data.session;
+  const CHAVES = ["historico", "buscas", "inscricoes"];
+
+  async function sincronizar() {
+    const s = await sessao();
+    const d = await servidor({ a: "load", device, token: s?.access_token });
+    // se este aparelho já é desta conta, vale o que está salvo nela; senão, junta tudo
+    const daConta = s && ler("dono") === s.user.id;
+    for (const k of CHAVES) {
+      if (!d[k]) continue;
+      const lista = daConta ? d[k] : [...(ler(k) || []), ...d[k]];
+      gravar(k, [...new Map(lista.map((x) => [x.id || x, x])).values()].slice(0, 100));
+    }
+    assistidos = ler("assistidos") || {};
+    for (const [id, p] of Object.entries(d.assistidos || {})) assistidos[id] = Math.max(p, assistidos[id] || 0);
+    gravar("assistidos", assistidos);
+    if (s) gravar("dono", s.user.id);
+    inscricoes = ler("inscricoes") || [];
+    repintar();
+    return true;
+  }
+  const pronto = new Promise((ok) => addEventListener("DOMContentLoaded", () => sincronizar().then(ok, () => ok(false))));
+
+  async function salvar() {
+    if (!(await pronto)) return; // nunca grava por cima sem ter carregado antes
+    const corpo = { a: "save", device, assistidos, token: (await sessao())?.access_token };
+    for (const k of CHAVES) corpo[k] = ler(k) || [];
+    servidor(corpo).catch(() => {});
+  }
+  pronto.then((ok) => { if (ok) salvar(); });
+
+  function progresso(id) {
+    const el = document.createElement("div");
+    el.className = "progresso"; el.dataset.vid = id;
+    el.append(document.createElement("i"), document.createElement("small"));
+    pintarProgresso(el);
+    return el;
+  }
+  function pintarProgresso(el) {
+    const p = assistidos[el.dataset.vid] || 0;
+    el.hidden = !p;
+    el.firstChild.style.width = p * 100 + "%";
+    el.lastChild.textContent = p >= 1 ? "✓ Você assistiu esse vídeo completo" : "";
+  }
+  function repintar() {
+    document.querySelectorAll(".progresso").forEach(pintarProgresso);
+    document.querySelectorAll(".inscrever").forEach((b) => b.pintar());
+  }
+  addEventListener("pageshow", () => { assistidos = ler("assistidos") || {}; inscricoes = ler("inscricoes") || []; repintar(); });
+
+  addEventListener("DOMContentLoaded", async () => {
+    const b = document.createElement("button");
+    b.className = "discord";
+    const s = await sessao();
+    b.textContent = s ? "Sair (" + (s.user.user_metadata.full_name || s.user.user_metadata.name || "conta") + ")" : "Entrar com Discord";
+    b.addEventListener("click", async () => {
+      if (!sb) return alert("O login não carregou. Atualize a página.");
+      if (!s) {
+        const { error } = await sb.auth.signInWithOAuth({ provider: "discord", options: { redirectTo: location.origin + location.pathname + location.search } });
+        if (error) alert(error.message);
+        return;
+      }
+      await sb.auth.signOut();
+      [...CHAVES, "assistidos", "dono", "device"].forEach((k) => { try { localStorage.removeItem(k); } catch {} });
+      location.reload();
+    });
+    document.querySelector("header").append(b);
+  });
+
 
   // ---------- Conta do YouTube ----------
   let ytToken = null, ytCliente = null, ytDepois = null;
@@ -310,10 +388,11 @@
       const tinha = inscricoes.some((c) => c.id === id);
       inscricoes = tinha ? inscricoes.filter((c) => c.id !== id) : [{ id, nome }, ...inscricoes].slice(0, 100);
       gravar("inscricoes", inscricoes);
-      servidor({ a: "save", device, inscricoes }).catch(() => {});
+      salvar();
       pintar();
       if (!tinha) inscrever(id);
     });
+    b.pintar = pintar;
     pintar();
     return b;
   }
@@ -322,7 +401,7 @@
   // ---------- Armazenamento local (provisório, até existir o banco de dados) ----------
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
-    set(k, v) { gravar(k, v); servidor({ a: "save", device, [k]: v }).catch(() => {}); }
+    set(k, v) { gravar(k, v); salvar(); }
   };
   let historico = store.get("historico", []);
   let buscas = store.get("buscas", []);
@@ -465,7 +544,7 @@
       if (v.channelId) abrirCanal(v.channelId);
     });
 
-    card.append(wrap, h3, canal);
+    card.append(wrap, progresso(v.id), h3, canal);
     if (v.channelId) card.append(botaoInscrever(v.channelId, v.channel));
     card.addEventListener("click", () => abrirVideo(v));
     return card;
@@ -676,6 +755,7 @@
   }
 
   function fecharPlayer() {
+    salvar();
     sairTelaCheia();
     modal.classList.remove("aberto");
     document.body.style.overflow = "";
@@ -789,12 +869,23 @@
   // ---------- Início ----------
   // Se a página foi aberta a partir de um vídeo do canal (index.html?v=ID), toca esse vídeo
   const parametros = new URLSearchParams(location.search);
-  servidor({ a: "load", device }).then((d) => {
-    const junta = (a, b, chave) => [...new Map([...(b || []), ...a].map((x) => [chave(x), x])).values()];
-    if (d.historico) historico = junta(historico, d.historico, (x) => x.id);
-    if (d.buscas) buscas = [...new Set([...buscas, ...d.buscas])].slice(0, 20);
-    if (d.inscricoes) { inscricoes = junta(inscricoes, d.inscricoes, (x) => x.id); gravar("inscricoes", inscricoes); }
-  }).catch(() => {}).finally(carregarInicio);
+  pronto.then(() => { historico = store.get("historico", []); buscas = store.get("buscas", []); carregarInicio(); });
+
+  // marca quanto de cada vídeo foi assistido
+  let ultimoEnvio = 0;
+  setInterval(() => {
+    if (!modal.classList.contains("aberto") || !playerPronto) return;
+    const dados = ytPlayer.getVideoData(), dur = ytPlayer.getDuration();
+    if (!dados.video_id || dados.isLive || !dur) return;
+    const id = dados.video_id, antes = assistidos[id] || 0;
+    let p = ytPlayer.getCurrentTime() / dur;
+    if (p >= 0.9) p = 1;
+    if (p <= antes) return;
+    assistidos[id] = p;
+    gravar("assistidos", assistidos);
+    repintar();
+    if (p === 1 || Date.now() - ultimoEnvio > 30000) { ultimoEnvio = Date.now(); salvar(); }
+  }, 2000);
   if (/^[\w-]{11}$/.test(parametros.get("v") || "")) {
     abrirPlayer({ id: parametros.get("v"), title: (parametros.get("t") || "").slice(0, 150) });
   }
