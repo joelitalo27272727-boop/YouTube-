@@ -5,158 +5,169 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Meu Site de Vídeos</title>
 <style>
-  :root {
-    --bg: #0b0b0d;
-    --surface: #161618;
-    --text: #f2f2f2;
-    --muted: #9a9aa2;
-    --accent: #ff3b3b;
-  }
+  :root { --bg:#0b0b0d; --surface:#161618; --text:#f2f2f2; --muted:#9a9aa2; --accent:#ff3b3b; }
   * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    background: var(--bg);
-    color: var(--text);
-  }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
 
   /* ---------- Cabeçalho ---------- */
   header {
     position: sticky; top: 0; z-index: 30;
-    display: flex; gap: 16px; align-items: center;
-    padding: 12px 20px;
-    background: rgba(11, 11, 13, 0.92);
-    backdrop-filter: blur(8px);
+    display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
+    padding: 10px 20px;
+    background: rgba(11,11,13,.94); backdrop-filter: blur(8px);
     border-bottom: 1px solid #1f1f23;
   }
-  .logo { font-size: 20px; font-weight: 700; letter-spacing: .3px; white-space: nowrap; margin: 0; }
+  .logo { font-size: 20px; font-weight: 700; margin: 0; white-space: nowrap; }
   .logo span { color: var(--accent); }
-  #searchForm { display: flex; flex: 1; max-width: 620px; margin-left: auto; }
+  .nav { display: flex; gap: 6px; }
+  .nav-btn {
+    background: none; border: none; color: var(--muted); font-size: 15px; font-weight: 600;
+    padding: 8px 12px; border-radius: 8px; cursor: pointer;
+  }
+  .nav-btn:hover { color: var(--text); }
+  .nav-btn.ativa { color: var(--text); background: #222; }
+  #searchForm { display: flex; flex: 1; max-width: 560px; margin-left: auto; min-width: 200px; }
   #q {
-    flex: 1; min-width: 0;
-    padding: 10px 16px; font-size: 15px;
+    flex: 1; min-width: 0; padding: 10px 16px; font-size: 15px;
     border: 1px solid #2a2a2f; border-right: none; border-radius: 22px 0 0 22px;
     background: #101013; color: var(--text); outline: none;
   }
-  #q:focus { border-color: #555; }
   #searchForm button {
     padding: 10px 20px; font-size: 15px; font-weight: 600;
     border: 1px solid #2a2a2f; border-radius: 0 22px 22px 0;
     background: #222; color: var(--text); cursor: pointer;
   }
-  #searchForm button:hover { background: #2c2c31; }
 
-  /* ---------- Tela inicial (vídeo de fundo) ---------- */
+  .view { display: none; }
+  .view.ativa { display: block; }
+
+  /* ---------- Tela inicial ---------- */
   .hero {
-    position: relative;
-    height: 72vh; min-height: 420px;
-    overflow: hidden;
-    background: #000;
+    position: relative; height: 72vh; min-height: 420px; overflow: hidden;
+    background: linear-gradient(135deg, #1d1d2b, #0b0b0d);
   }
   .hero video {
-    position: absolute; inset: 0;
-    width: 100%; height: 100%;
-    object-fit: cover;
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0;
   }
   .hero::after {
-    content: "";
-    position: absolute; inset: 0;
+    content: ""; position: absolute; inset: 0; z-index: 1;
     background: linear-gradient(to top, var(--bg) 0%, rgba(11,11,13,.55) 45%, rgba(11,11,13,.15) 100%);
   }
-  .hero-content {
-    position: absolute; z-index: 2;
-    left: 0; right: 0; bottom: 48px;
-    padding: 0 40px; max-width: 760px;
-  }
+  .hero-content { position: absolute; z-index: 2; left: 0; right: 0; bottom: 48px; padding: 0 40px; max-width: 760px; }
   .hero-content h2 { font-size: clamp(28px, 4vw, 48px); margin: 0 0 12px; line-height: 1.1; }
   .hero-content p { margin: 0 0 22px; color: #d6d6dc; font-size: 16px; line-height: 1.5; }
   .btn {
-    display: inline-block; padding: 12px 26px;
-    border: none; border-radius: 6px;
-    font-size: 15px; font-weight: 600; cursor: pointer;
-    background: var(--text); color: #000;
+    display: inline-block; padding: 12px 26px; border: none; border-radius: 6px;
+    font-size: 15px; font-weight: 600; cursor: pointer; background: var(--text); color: #000;
   }
   .btn:hover { opacity: .85; }
   .btn.ghost { background: rgba(255,255,255,.15); color: var(--text); margin-left: 10px; }
 
-  /* ---------- Seções ---------- */
   section.lista { padding: 28px 20px 10px; }
   section.lista h2 { font-size: 20px; margin: 0 0 16px; }
   #msg { padding: 0 20px; color: var(--muted); min-height: 22px; }
-  #results {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 18px;
-    padding: 0 20px 40px;
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 18px; padding: 0 20px 40px;
   }
+  .empty { padding: 30px 20px; color: var(--muted); grid-column: 1 / -1; }
+
   .card { cursor: pointer; border-radius: 10px; overflow: hidden; background: var(--surface); transition: transform .15s; }
   .card:hover { transform: translateY(-3px); }
-  .card .thumb { position: relative; aspect-ratio: 16 / 9; background: #000; }
+  .thumb { position: relative; aspect-ratio: 16 / 9; background: #000; }
   .card img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .card .play-icon {
-    position: absolute; inset: 0; margin: auto;
-    width: 52px; height: 52px; border-radius: 50%;
+  .play-icon {
+    position: absolute; inset: 0; margin: auto; width: 52px; height: 52px; border-radius: 50%;
     background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center;
-    opacity: 0; transition: opacity .15s;
+    opacity: 0; transition: opacity .15s; pointer-events: none;
   }
   .card:hover .play-icon { opacity: 1; }
-  .card .play-icon::before {
+  .play-icon::before {
     content: ""; margin-left: 4px;
     border-left: 14px solid #fff; border-top: 9px solid transparent; border-bottom: 9px solid transparent;
   }
-  .card h3 { font-size: 15px; margin: 10px 12px 4px; line-height: 1.3;
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .card h3 {
+    font-size: 15px; margin: 10px 12px 4px; line-height: 1.3;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
   .card p { font-size: 13px; color: var(--muted); margin: 0 12px 12px; }
+
+  /* Coraçãozinho */
+  .heart {
+    position: absolute; top: 8px; right: 8px; z-index: 3;
+    width: 36px; height: 36px; border-radius: 50%; border: none;
+    background: rgba(0,0,0,.6); color: #fff; font-size: 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .heart.on { color: var(--accent); }
+
+  /* ---------- Shorts ---------- */
+  .shorts-feed {
+    height: calc(100vh - 66px); overflow-y: auto;
+    scroll-snap-type: y mandatory; background: #000;
+  }
+  .short {
+    height: calc(100vh - 66px); scroll-snap-align: start;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .short-frame {
+    position: relative; height: 100%; max-height: calc(100vh - 66px);
+    aspect-ratio: 9 / 16; background: #111; border-radius: 12px; overflow: hidden;
+  }
+  .short-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .short-info {
+    position: absolute; left: 14px; right: 70px; bottom: 16px; z-index: 2;
+    display: flex; flex-direction: column; gap: 4px; pointer-events: none;
+    text-shadow: 0 1px 4px rgba(0,0,0,.8);
+  }
+  .short-info strong { font-size: 15px; }
+  .short-info span { font-size: 13px; color: #ddd; }
+  .short-acoes { position: absolute; right: 12px; bottom: 16px; z-index: 3; }
+  .short-acoes .heart { position: static; }
 
   /* ---------- Player próprio (modal) ---------- */
   #playerModal {
-    position: fixed; inset: 0; z-index: 100;
-    display: none; flex-direction: column;
-    background: rgba(0,0,0,.94);
+    position: fixed; inset: 0; z-index: 100; display: none; flex-direction: column;
+    background: rgba(0,0,0,.95);
   }
   #playerModal.aberto { display: flex; }
-  .pm-top {
-    display: flex; align-items: center; gap: 12px;
-    padding: 12px 18px;
-  }
+  .pm-top { display: flex; align-items: center; gap: 12px; padding: 12px 18px; }
   .pm-top h3 { flex: 1; margin: 0; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .icon-btn {
-    background: none; border: none; color: var(--text);
-    font-size: 22px; cursor: pointer; padding: 4px 8px; border-radius: 6px;
+    background: none; border: none; color: var(--text); font-size: 20px; cursor: pointer;
+    padding: 4px 8px; border-radius: 6px; min-width: 38px;
   }
   .icon-btn:hover { background: rgba(255,255,255,.1); }
-
-  .pm-stage {
-    position: relative; flex: 1;
-    display: flex; align-items: center; justify-content: center;
-    padding: 0 18px;
-  }
+  .pm-stage { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 18px; min-height: 0; }
   .pm-video {
-    position: relative; width: 100%; max-width: 1280px;
-    aspect-ratio: 16 / 9; background: #000; border-radius: 10px; overflow: hidden;
+    position: relative; width: 100%; max-width: 1280px; aspect-ratio: 16 / 9;
+    background: #000; border-radius: 10px; overflow: hidden;
   }
-  .pm-video iframe, .pm-video #ytPlayer { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .pm-video #ytPlayer, .pm-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   .click-layer { position: absolute; inset: 0; z-index: 2; cursor: pointer; }
-
-  .controls {
-    position: relative; z-index: 3;
-    max-width: 1280px; width: 100%; margin: 0 auto;
-    padding: 12px 18px 18px;
-    display: flex; flex-direction: column; gap: 10px;
-  }
+  .controls { position: relative; z-index: 3; max-width: 1280px; width: 100%; margin: 0 auto; padding: 10px 18px 16px; display: flex; flex-direction: column; gap: 8px; }
   #seek { width: 100%; accent-color: var(--accent); cursor: pointer; }
-  .row { display: flex; align-items: center; gap: 14px; }
-  .row .time { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 110px; }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .row .tempo { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 110px; }
   .row .spacer { flex: 1; }
-  #vol { width: 110px; accent-color: var(--text); }
+  #vol { width: 100px; accent-color: var(--text); }
 
-  .empty { padding: 40px 20px; color: var(--muted); }
+  /* Tela cheia total: o modal inteiro vira a tela */
+  #playerModal:fullscreen { background: #000; }
+  #playerModal:fullscreen .pm-top { display: none; }
+  #playerModal:fullscreen .pm-stage { padding: 0; }
+  #playerModal:fullscreen .pm-video { max-width: none; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+  #playerModal:fullscreen .controls { max-width: none; }
+
+  /* Se o vídeo de fundo não carregar */
+  .hero.sem-video video { display: none; }
+
   @media (max-width: 640px) {
-    header { flex-wrap: wrap; }
-    #searchForm { order: 3; max-width: none; width: 100%; margin-left: 0; }
     .hero-content { padding: 0 20px; bottom: 28px; }
     .btn.ghost { margin-left: 0; margin-top: 10px; }
     #vol { display: none; }
+    #searchForm { order: 3; max-width: none; width: 100%; margin-left: 0; }
+    .nav-btn { padding: 6px 8px; font-size: 14px; }
   }
 </style>
 </head>
@@ -164,37 +175,57 @@
 
 <header>
   <h1 class="logo">Meu<span>Site</span></h1>
+  <nav class="nav">
+    <button class="nav-btn ativa" data-view="home">Início</button>
+    <button class="nav-btn" data-view="shorts">Shorts</button>
+    <button class="nav-btn" data-view="likes">♥ Curtidos</button>
+  </nav>
   <form id="searchForm">
     <input id="q" type="search" placeholder="Pesquisar vídeos..." autocomplete="off" required>
     <button type="submit">Buscar</button>
   </form>
 </header>
 
-<!-- Tela inicial com vídeo de fundo em loop -->
-<div class="hero">
-  <video id="heroVideo" src="video.mp4" autoplay muted loop playsinline preload="auto"></video>
-  <div class="hero-content">
-    <h2>Bem-vindo ao Meu Site</h2>
-    <p>Assista aos vídeos que você procura, sem interrupções de anúncios nas nossas produções.</p>
-    <button class="btn" id="somBtn">Ativar som</button>
-    <button class="btn ghost" id="scrollBtn">Ver vídeos</button>
+<!-- ===== Início ===== -->
+<main id="view-home" class="view ativa">
+  <div class="hero" id="hero">
+    <video id="heroVideo" autoplay muted loop playsinline preload="auto">
+      <source src="video.mp4" type="video/mp4">
+    </video>
+    <div class="hero-content">
+      <h2>Bem-vindo ao Meu Site</h2>
+      <p>Assista aos vídeos que você procura. Curta o que gostar e o site vai te mostrar mais do que combina com você.</p>
+      <button class="btn" id="assistirBtn">Assistir</button>
+      <button class="btn ghost" id="somBtn">Ativar som</button>
+    </div>
   </div>
-</div>
 
-<section class="lista" id="listaSec">
-  <h2 id="tituloLista">Em alta no Brasil</h2>
+  <section class="lista">
+    <h2 id="tituloPrincipal">Em alta no Brasil</h2>
+  </section>
   <div id="msg"></div>
-</section>
-<div id="results"></div>
+  <div class="grid" id="gridPrincipal"></div>
+</main>
 
-<!-- Player próprio -->
+<!-- ===== Shorts ===== -->
+<main id="view-shorts" class="view">
+  <div class="shorts-feed" id="shortsFeed"></div>
+</main>
+
+<!-- ===== Curtidos ===== -->
+<main id="view-likes" class="view">
+  <section class="lista"><h2>Seus vídeos curtidos ♥</h2></section>
+  <div class="grid" id="gridCurtidos"></div>
+</main>
+
+<!-- ===== Player próprio ===== -->
 <div id="playerModal" role="dialog" aria-modal="true">
   <div class="pm-top">
     <h3 id="pmTitulo"></h3>
     <button class="icon-btn" id="fecharBtn" aria-label="Fechar">✕</button>
   </div>
   <div class="pm-stage">
-    <div class="pm-video" id="pmVideo">
+    <div class="pm-video">
       <div id="ytPlayer"></div>
       <div class="click-layer" id="clickLayer"></div>
     </div>
@@ -203,8 +234,9 @@
     <input id="seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="Progresso">
     <div class="row">
       <button class="icon-btn" id="playBtn" aria-label="Reproduzir ou pausar">▶</button>
-      <span class="time" id="tempo">0:00 / 0:00</span>
+      <span class="tempo" id="tempo">0:00 / 0:00</span>
       <span class="spacer"></span>
+      <button class="icon-btn" id="heartPlayer" aria-label="Curtir">♡</button>
       <button class="icon-btn" id="muteBtn" aria-label="Mudo">🔊</button>
       <input id="vol" type="range" min="0" max="100" value="100" aria-label="Volume">
       <button class="icon-btn" id="fullBtn" aria-label="Tela cheia">⛶</button>
@@ -214,124 +246,325 @@
 
 <script>
   // ============================================================
-  // 1) Cole a SUA NOVA chave de API e restrinja-a no Google Cloud
-  //    (referenciadores HTTP + somente YouTube Data API v3).
+  // Cole a SUA NOVA chave de API. Restrinja-a no Google Cloud
+  // (referenciador HTTP + somente YouTube Data API v3).
   // ============================================================
   const API_KEY = "AIzaSyBofqw1uAZWX0k0yqsgzx7piwYAgL4Wf8A";
+  const API = "https://www.googleapis.com/youtube/v3/";
 
-  // ---------- Referências ----------
   const $ = (id) => document.getElementById(id);
-  const form = $("searchForm"), input = $("q"), results = $("results"), msg = $("msg");
-  const heroVideo = $("heroVideo"), somBtn = $("somBtn");
-  const modal = $("playerModal"), pmTitulo = $("pmTitulo");
-  const playBtn = $("playBtn"), muteBtn = $("muteBtn"), fullBtn = $("fullBtn");
-  const seek = $("seek"), vol = $("vol"), tempo = $("tempo"), clickLayer = $("clickLayer");
-  const pmVideo = $("pmVideo");
 
-  // ---------- Vídeo de fundo: ativar som ----------
-  somBtn.addEventListener("click", () => {
-    heroVideo.muted = !heroVideo.muted;
-    somBtn.textContent = heroVideo.muted ? "Ativar som" : "Desativar som";
-  });
-  $("scrollBtn").addEventListener("click", () => $("listaSec").scrollIntoView({ behavior: "smooth" }));
+  // ---------- Armazenamento local (provisório, até existir o banco de dados) ----------
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  };
+  let curtidos = store.get("curtidos", []);
+  let historico = store.get("historico", []);
+  let buscas = store.get("buscas", []);
+  let listaAtual = [];
+  let viewAtiva = "home";
 
-  // ---------- Busca ----------
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    buscar(input.value.trim());
-  });
-
-  async function buscar(termo) {
-    if (!termo) return;
-    $("tituloLista").textContent = `Resultados para "${termo}"`;
-    const params = new URLSearchParams({
-      part: "snippet", type: "video", maxResults: "12", q: termo, key: API_KEY
-    });
-    carregar("https://www.googleapis.com/youtube/v3/search?" + params, true);
+  // ---------- API ----------
+  async function api(endpoint, params) {
+    const qs = new URLSearchParams({ ...params, key: API_KEY });
+    const res = await fetch(API + endpoint + "?" + qs);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || res.status);
+    return data.items || [];
   }
 
-  // Em alta no Brasil ao abrir o site
-  function emAlta() {
-    const params = new URLSearchParams({
-      part: "snippet", chart: "mostPopular", regionCode: "BR", maxResults: "12", key: API_KEY
-    });
-    carregar("https://www.googleapis.com/youtube/v3/videos?" + params, false);
+  function normalizar(item) {
+    const id = typeof item.id === "string" ? item.id : item.id?.videoId;
+    const s = item.snippet || {};
+    const t = s.thumbnails || {};
+    return {
+      id,
+      title: s.title || "",
+      channel: s.channelTitle || "",
+      thumb: (t.high || t.medium || t.default || {}).url || ""
+    };
   }
 
-  async function carregar(url, isSearch) {
-    msg.textContent = "Carregando...";
-    results.innerHTML = "";
+  // ---------- Navegação ----------
+  function mostrarView(nome) {
+    viewAtiva = nome;
+    document.querySelectorAll(".view").forEach((v) => v.classList.toggle("ativa", v.id === "view-" + nome));
+    document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("ativa", b.dataset.view === nome));
+    if (nome === "likes") renderCurtidos();
+    if (nome === "shorts") carregarShorts();
+    if (nome === "home") carregarInicio();
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => mostrarView(b.dataset.view)));
+
+  // ---------- Coraçãozinho ----------
+  const isCurtido = (id) => curtidos.some((v) => v.id === id);
+
+  function alternarCurtida(v) {
+    if (isCurtido(v.id)) curtidos = curtidos.filter((x) => x.id !== v.id);
+    else curtidos.unshift({ id: v.id, title: v.title, channel: v.channel, thumb: v.thumb });
+    store.set("curtidos", curtidos);
+    atualizarCoracoes();
+    if (viewAtiva === "likes") renderCurtidos();
+  }
+
+  function botaoCoracao(v) {
+    const b = document.createElement("button");
+    b.className = "heart";
+    b.dataset.id = v.id;
+    b.setAttribute("aria-label", "Curtir");
+    b.addEventListener("click", (e) => { e.stopPropagation(); alternarCurtida(v); });
+    marcarCoracao(b, isCurtido(v.id));
+    return b;
+  }
+
+  function marcarCoracao(el, on) {
+    el.textContent = on ? "♥" : "♡";
+    el.classList.toggle("on", on);
+  }
+
+  function atualizarCoracoes() {
+    document.querySelectorAll(".heart").forEach((b) => marcarCoracao(b, isCurtido(b.dataset.id)));
+    if (playerAtual) marcarCoracao($("heartPlayer"), isCurtido(playerAtual.id));
+  }
+
+  // ---------- Algoritmo: interesses a partir de curtidas, histórico e buscas ----------
+  const STOP = new Set(["para","com","como","uma","uns","dos","das","que","não","mais","por","sobre","ao","vivo","video","vídeo","youtube","shorts","this","with","from","the","and"]);
+
+  function termosInteresse() {
+    const cont = {};
+    const somar = (texto, peso) => {
+      texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .split(/[^a-z0-9]+/).forEach((p) => {
+          if (p.length > 3 && !STOP.has(p)) cont[p] = (cont[p] || 0) + peso;
+        });
+    };
+    curtidos.forEach((v) => somar(v.title + " " + v.channel, 3));
+    historico.forEach((v) => somar(v.title + " " + v.channel, 1));
+    buscas.forEach((b) => somar(b, 2));
+    return Object.entries(cont).sort((a, b) => b[1] - a[1]).slice(0, 4).map((e) => e[0]);
+  }
+
+  // ---------- Início ----------
+  let termosUsados = null;
+
+  async function carregarInicio() {
+    const termos = termosInteresse().join(" ");
+    if (termos === termosUsados && listaAtual.length) return; // não gasta cota à toa
+    termosUsados = termos;
+
+    if (termos) {
+      const ok = await buscar(termos, "Para você", false);
+      if (ok) return;
+    }
+    await emAlta();
+  }
+
+  async function emAlta() {
+    setMsg("Carregando...");
+    $("tituloPrincipal").textContent = "Em alta no Brasil";
     try {
-      const res = await fetch(url);
-      const data = await res.json();
-      if (!res.ok) {
-        msg.textContent = "Erro: " + (data.error?.message || res.status);
-        return;
-      }
-      msg.textContent = data.items.length ? "" : "Nenhum vídeo encontrado.";
-      data.items.forEach((item) => {
-        // A busca devolve id.videoId; a lista de vídeos devolve id como texto
-        const id = isSearch ? item.id.videoId : item.id;
-        if (id) criarCard(id, item.snippet);
-      });
+      const itens = await api("videos", { part: "snippet", chart: "mostPopular", regionCode: "BR", maxResults: "12" });
+      mostrarLista(itens.map(normalizar));
+      setMsg("");
+    } catch (err) { setMsg("Erro: " + err.message); }
+  }
+
+  // Busca e mostra. Retorna true se encontrou algo.
+  async function buscar(termo, titulo, registrar = true) {
+    if (registrar) registrarBusca(termo);
+    $("tituloPrincipal").textContent = titulo || `Resultados para "${termo}"`;
+    setMsg("Buscando...");
+    try {
+      const itens = await api("search", { part: "snippet", type: "video", maxResults: "12", q: termo });
+      const lista = itens.map(normalizar).filter((v) => v.id);
+      mostrarLista(lista);
+      setMsg(lista.length ? "" : "Nenhum vídeo encontrado.");
+      return lista.length > 0;
     } catch (err) {
-      msg.textContent = "Falha na conexão com a API.";
+      setMsg("Erro: " + err.message);
+      return false;
     }
   }
 
-  function criarCard(videoId, snip) {
-    const thumb = (snip.thumbnails.high || snip.thumbnails.medium || snip.thumbnails.default).url;
+  function registrarBusca(t) {
+    buscas = [t, ...buscas.filter((x) => x !== t)].slice(0, 20);
+    store.set("buscas", buscas);
+  }
 
+  function setMsg(t) { $("msg").textContent = t; }
+
+  function mostrarLista(lista) {
+    listaAtual = lista;
+    const grid = $("gridPrincipal");
+    grid.innerHTML = "";
+    lista.forEach((v) => grid.appendChild(criarCard(v, abrirPlayer)));
+  }
+
+  function criarCard(v, onPlay) {
     const card = document.createElement("div");
     card.className = "card";
 
     const wrap = document.createElement("div");
     wrap.className = "thumb";
     const img = document.createElement("img");
-    img.src = thumb;
-    img.alt = snip.title;
+    img.src = v.thumb;
+    img.alt = v.title;
+    img.loading = "lazy";
     const icon = document.createElement("div");
     icon.className = "play-icon";
-    wrap.append(img, icon);
+    wrap.append(img, icon, botaoCoracao(v));
 
     const h3 = document.createElement("h3");
-    h3.textContent = snip.title;          // textContent evita injeção de HTML
+    h3.textContent = v.title;
     const p = document.createElement("p");
-    p.textContent = snip.channelTitle;
+    p.textContent = v.channel;
 
     card.append(wrap, h3, p);
-    card.addEventListener("click", () => abrirPlayer(videoId, snip.title));
-    results.appendChild(card);
+    card.addEventListener("click", () => onPlay(v));
+    return card;
   }
 
-  // ---------- Player próprio sobre o IFrame Player oficial ----------
-  // Os controles abaixo são os nossos; o vídeo é tocado pelo player oficial do YouTube.
-  let ytPlayer = null, playerPronto = false, idPendente = null, timer = null;
+  $("assistirBtn").addEventListener("click", () => {
+    if (listaAtual.length) abrirPlayer(listaAtual[0]);
+    else $("gridPrincipal").scrollIntoView({ behavior: "smooth" });
+  });
+
+  $("searchForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const termo = $("q").value.trim();
+    if (!termo) return;
+    mostrarView("home");
+    buscar(termo);
+  });
+
+  // ---------- Vídeo de fundo ----------
+  const hero = $("hero"), heroVideo = $("heroVideo"), somBtn = $("somBtn");
+  heroVideo.addEventListener("error", () => hero.classList.add("sem-video"));
+  heroVideo.play().catch(() => {}); // se o navegador bloquear, o loop mudo inicia quando possível
+  somBtn.addEventListener("click", () => {
+    heroVideo.muted = !heroVideo.muted;
+    somBtn.textContent = heroVideo.muted ? "Ativar som" : "Desativar som";
+  });
+
+  // ---------- Shorts ----------
+  let shortsCarregados = false;
+  let observer = null;
+
+  async function carregarShorts() {
+    if (shortsCarregados) return;
+    shortsCarregados = true;
+    const feed = $("shortsFeed");
+    feed.innerHTML = '<p class="empty">Carregando shorts...</p>';
+    try {
+      const termos = termosInteresse().join(" ");
+      const itens = await api("search", {
+        part: "snippet", type: "video", videoDuration: "short", maxResults: "25",
+        q: "#shorts " + termos
+      });
+      feed.innerHTML = "";
+      itens.map(normalizar).filter((v) => v.id).forEach((v) => feed.appendChild(criarShort(v)));
+      if (!feed.children.length) feed.innerHTML = '<p class="empty">Nenhum short encontrado.</p>';
+      observarShorts();
+    } catch (err) {
+      shortsCarregados = false;
+      feed.innerHTML = `<p class="empty">Erro: ${err.message}</p>`;
+    }
+  }
+
+  function criarShort(v) {
+    const el = document.createElement("div");
+    el.className = "short";
+    el.dataset.id = v.id;
+
+    const frame = document.createElement("div");
+    frame.className = "short-frame";
+
+    const info = document.createElement("div");
+    info.className = "short-info";
+    const h = document.createElement("strong");
+    h.textContent = v.title;
+    const c = document.createElement("span");
+    c.textContent = v.channel;
+    info.append(h, c);
+
+    const acoes = document.createElement("div");
+    acoes.className = "short-acoes";
+    acoes.appendChild(botaoCoracao(v));
+
+    frame.append(info, acoes);
+    el.appendChild(frame);
+    return el;
+  }
+
+  // Só carrega o player do short que está na tela; os outros são liberados
+  function observarShorts() {
+    if (observer) observer.disconnect();
+    observer = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        const frame = en.target.querySelector(".short-frame");
+        let ifr = frame.querySelector("iframe");
+        if (en.isIntersecting && en.intersectionRatio >= 0.6) {
+          if (!ifr) {
+            ifr = document.createElement("iframe");
+            ifr.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+            ifr.allowFullscreen = true;
+            ifr.src = `https://www.youtube.com/embed/${encodeURIComponent(en.target.dataset.id)}?playsinline=1&rel=0&modestbranding=1&autoplay=1`;
+            frame.prepend(ifr);
+          }
+        } else if (ifr) {
+          ifr.remove();
+        }
+      });
+    }, { root: $("shortsFeed"), threshold: [0, 0.6] });
+    document.querySelectorAll(".short").forEach((el) => observer.observe(el));
+  }
+
+  // ---------- Curtidos ----------
+  function renderCurtidos() {
+    const g = $("gridCurtidos");
+    g.innerHTML = "";
+    if (!curtidos.length) {
+      g.innerHTML = '<p class="empty">Você ainda não curtiu nenhum vídeo. Toque no ♡ dos vídeos para salvá-los aqui.</p>';
+      return;
+    }
+    curtidos.forEach((v) => g.appendChild(criarCard(v, abrirPlayer)));
+  }
+
+  // ---------- Player próprio (controles nossos, vídeo pelo player oficial do YouTube) ----------
+  const modal = $("playerModal");
+  let ytPlayer = null, playerPronto = false, idPendente = null, timer = null, playerAtual = null;
 
   const tag = document.createElement("script");
   tag.src = "https://www.youtube.com/iframe_api";
   document.head.appendChild(tag);
 
-  // Chamado automaticamente pelo script do YouTube
   function onYouTubeIframeAPIReady() {
     if (idPendente) criarOuTrocar(idPendente);
   }
 
-  function abrirPlayer(videoId, titulo) {
-    pmTitulo.textContent = titulo;
+  function abrirPlayer(v) {
+    playerAtual = v;
+    $("pmTitulo").textContent = v.title;
     modal.classList.add("aberto");
     document.body.style.overflow = "hidden";
-    idPendente = videoId;
-    if (window.YT && YT.Player) criarOuTrocar(videoId);
+    registrarHistorico(v);
+    idPendente = v.id;
+    if (window.YT && YT.Player) criarOuTrocar(v.id);
+    marcarCoracao($("heartPlayer"), isCurtido(v.id));
     iniciarTimer();
   }
 
+  function registrarHistorico(v) {
+    historico = [{ id: v.id, title: v.title, channel: v.channel, thumb: v.thumb },
+                 ...historico.filter((x) => x.id !== v.id)].slice(0, 50);
+    store.set("historico", historico);
+  }
+
   function criarOuTrocar(videoId) {
-    if (ytPlayer && playerPronto) {
-      ytPlayer.loadVideoById(videoId);
-      return;
-    }
-    if (ytPlayer) return; // ainda carregando: onReady tocará o vídeo pendente
+    if (ytPlayer && playerPronto) { ytPlayer.loadVideoById(videoId); return; }
+    if (ytPlayer) return; // ainda carregando: onReady toca o vídeo pendente
     ytPlayer = new YT.Player("ytPlayer", {
       videoId,
       playerVars: { controls: 0, rel: 0, modestbranding: 1, playsinline: 1, autoplay: 1 },
@@ -339,84 +572,94 @@
         onReady: () => {
           playerPronto = true;
           if (idPendente) ytPlayer.loadVideoById(idPendente);
-          ytPlayer.setVolume(Number(vol.value));
+          ytPlayer.setVolume(Number($("vol").value));
         },
         onStateChange: (e) => {
-          playBtn.textContent = e.data === YT.PlayerState.PLAYING ? "❚❚" : "▶";
+          $("playBtn").textContent = e.data === YT.PlayerState.PLAYING ? "❚❚" : "▶";
         }
       }
     });
   }
 
   function fecharPlayer() {
+    if (document.fullscreenElement) document.exitFullscreen();
     modal.classList.remove("aberto");
     document.body.style.overflow = "";
     if (playerPronto) ytPlayer.stopVideo();
     pararTimer();
-    if (document.fullscreenElement) document.exitFullscreen();
+    playerAtual = null;
   }
 
-  // Botões e controles
   $("fecharBtn").addEventListener("click", fecharPlayer);
   document.addEventListener("keydown", (e) => {
     if (!modal.classList.contains("aberto")) return;
-    if (e.key === "Escape") fecharPlayer();
+    if (e.key === "Escape" && !document.fullscreenElement) fecharPlayer();
     if (e.key === " ") { e.preventDefault(); alternar(); }
   });
 
   function alternar() {
     if (!playerPronto) return;
-    const estado = ytPlayer.getPlayerState();
-    estado === YT.PlayerState.PLAYING ? ytPlayer.pauseVideo() : ytPlayer.playVideo();
+    ytPlayer.getPlayerState() === YT.PlayerState.PLAYING ? ytPlayer.pauseVideo() : ytPlayer.playVideo();
   }
-  playBtn.addEventListener("click", alternar);
-  clickLayer.addEventListener("click", alternar);
+  $("playBtn").addEventListener("click", alternar);
+  $("clickLayer").addEventListener("click", alternar);
 
-  seek.addEventListener("input", () => {
-    if (playerPronto) ytPlayer.seekTo(Number(seek.value), true);
+  $("seek").addEventListener("input", (e) => {
+    if (playerPronto) ytPlayer.seekTo(Number(e.target.value), true);
   });
 
-  vol.addEventListener("input", () => {
+  $("vol").addEventListener("input", (e) => {
     if (!playerPronto) return;
-    ytPlayer.setVolume(Number(vol.value));
-    if (Number(vol.value) > 0) ytPlayer.unMute();
+    ytPlayer.setVolume(Number(e.target.value));
+    if (Number(e.target.value) > 0) ytPlayer.unMute();
     atualizarMudo();
   });
 
-  muteBtn.addEventListener("click", () => {
+  $("muteBtn").addEventListener("click", () => {
     if (!playerPronto) return;
     ytPlayer.isMuted() ? ytPlayer.unMute() : ytPlayer.mute();
     atualizarMudo();
   });
 
   function atualizarMudo() {
-    const mudo = playerPronto && ytPlayer.isMuted();
-    muteBtn.textContent = mudo ? "🔇" : "🔊";
+    $("muteBtn").textContent = playerPronto && ytPlayer.isMuted() ? "🔇" : "🔊";
   }
 
-  fullBtn.addEventListener("click", () => {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else pmVideo.requestFullscreen?.();
+  $("heartPlayer").addEventListener("click", () => {
+    if (playerAtual) alternarCurtida(playerAtual);
   });
 
-  // Atualiza barra de progresso e tempo
+  // Tela cheia total: o modal inteiro ocupa a tela e, no celular, gira para paisagem
+  $("fullBtn").addEventListener("click", async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await modal.requestFullscreen();
+        await screen.orientation?.lock?.("landscape");
+      }
+    } catch (err) { /* navegador sem suporte: segue sem girar */ }
+  });
+
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement) { try { screen.orientation?.unlock?.(); } catch {} }
+  });
+
   function iniciarTimer() {
     pararTimer();
     timer = setInterval(() => {
       if (!playerPronto) return;
       const atual = ytPlayer.getCurrentTime() || 0;
       const total = ytPlayer.getDuration() || 0;
+      const seek = $("seek");
       seek.max = total;
-      if (!seek.matches(":active")) seek.value = atual;
-      tempo.textContent = `${formatar(atual)} / ${formatar(total)}`;
+      if (document.activeElement !== seek) seek.value = atual;
+      $("tempo").textContent = `${formatar(atual)} / ${formatar(total)}`;
       atualizarMudo();
     }, 500);
   }
 
-  function pararTimer() {
-    clearInterval(timer);
-    timer = null;
-  }
+  function pararTimer() { clearInterval(timer); timer = null; }
 
   function formatar(seg) {
     seg = Math.floor(seg);
@@ -426,8 +669,8 @@
     return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
   }
 
-  // Início: mostra vídeos em alta
-  emAlta();
+  // ---------- Início ----------
+  carregarInicio();
 </script>
 </body>
 </html>
