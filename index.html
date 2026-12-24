@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Meu Site de Vídeos</title>
+<title>AurumPlay</title>
 <link rel="preconnect" href="https://www.youtube.com">
 <link rel="preconnect" href="https://i.ytimg.com">
 <link rel="preconnect" href="https://www.googleapis.com">
@@ -179,12 +179,16 @@
   }
   .inscrever { display:block; margin:0 12px 12px; padding:7px 14px; border:0; border-radius:18px; background:var(--accent); color:#fff; font-weight:600; cursor:pointer; pointer-events:auto; }
   .inscrever.sim { background:#333; }
+  .dono { display:flex; align-items:center; gap:8px; color:var(--text); text-decoration:none; font-size:13px; }
+  .dono[hidden] { display:none; }
+  .dono img, .canal-box img.foto { width:44px; height:44px; border-radius:50%; border:2px solid var(--accent); object-fit:cover; }
+  .canal-box > a { display:flex; align-items:center; gap:10px; margin:0 0 8px; color:var(--text); text-decoration:none; font-weight:600; }
 </style>
 </head>
 <body>
 
 <header>
-  <h1 class="logo">Meu<span>Site</span></h1>
+  <h1 class="logo">Aurum<span>Play</span></h1>
   <nav class="nav">
     <button class="nav-btn ativa" data-view="home">Início</button>
     <button class="nav-btn" data-view="shorts">Shorts</button>
@@ -203,8 +207,8 @@
       <source src="video.mp4" type="video/mp4">
     </video>
     <div class="hero-content">
-      <h2>Bem-vindo ao Meu Site</h2>
-      <p>Assista aos vídeos que você procura, sem depender de nenhuma outra plataforma.</p>
+      <h2>Bem-vindo ao AurumPlay</h2>
+      <p>Seus canais, seus jogos e seus vídeos favoritos num só lugar.</p>
       <button class="btn" id="assistirBtn">Assistir</button>
       <button class="btn ghost" id="somBtn">Ativar som</button>
     </div>
@@ -232,6 +236,7 @@
 <!-- ===== Player próprio ===== -->
 <div id="playerModal" role="dialog" aria-modal="true">
   <div class="pm-top">
+    <a id="pmDono" class="dono" hidden><img alt=""><span></span></a>
     <h3 id="pmTitulo"></h3>
     <button class="icon-btn" id="fecharBtn" aria-label="Fechar">✕</button>
   </div>
@@ -428,12 +433,11 @@
 
   // Abre o canal em nova aba e o vídeo no nosso player
   function abrirVideo(v) {
-    if (v.channelId) abrirCanal(v.channelId);
     abrirPlayer(v);
   }
 
   function abrirCanal(channelId) {
-    window.open("canal.html?id=" + encodeURIComponent(channelId), "_blank", "noopener");
+    location.href = "canal.html?id=" + encodeURIComponent(channelId);
   }
 
   function criarCard(v) {
@@ -481,14 +485,27 @@
   });
 
   // ---------- Inscrições ----------
+  // um cartão por canal: foto do canal + só o vídeo mais novo
   async function ultimos(canais, grid) {
     grid.textContent = "Carregando...";
-    const listas = await Promise.all(canais.slice(0, 12).map((c) =>
-      api("playlistItems", { part: "snippet", playlistId: "UU" + c.id.slice(2), maxResults: "4" }).catch(() => [])));
-    const videos = listas.flat().sort((a, b) => b.snippet.publishedAt.localeCompare(a.snippet.publishedAt))
-      .map((x) => normalizar({ id: x.snippet.resourceId.videoId, snippet: { ...x.snippet, channelId: x.snippet.videoOwnerChannelId, channelTitle: x.snippet.videoOwnerChannelTitle } }));
-    grid.replaceChildren(...videos.map(criarCard));
-    if (!videos.length) grid.textContent = "Nenhum vídeo ainda. Inscreva-se em um canal.";
+    const caixas = await Promise.all(canais.slice(0, 12).map(async (canal) => {
+      const [info, novos] = await Promise.all([
+        api("channels", { part: "snippet", id: canal.id }).catch(() => []),
+        api("playlistItems", { part: "snippet", playlistId: "UU" + canal.id.slice(2), maxResults: "1" }).catch(() => [])
+      ]);
+      const s = info[0]?.snippet;
+      if (!s) return null;
+      const box = document.createElement("div"); box.className = "canal-box";
+      const a = document.createElement("a"); a.href = "canal.html?id=" + encodeURIComponent(canal.id);
+      const img = document.createElement("img"); img.className = "foto"; img.src = s.thumbnails.default.url; img.alt = "";
+      const nome = document.createElement("span"); nome.textContent = s.title;
+      a.append(img, nome); box.append(a);
+      const x = novos[0];
+      if (x) box.append(criarCard(normalizar({ id: x.snippet.resourceId.videoId, snippet: { ...x.snippet, channelId: canal.id, channelTitle: s.title } })));
+      return box;
+    }));
+    grid.replaceChildren(...caixas.filter(Boolean));
+    if (!grid.children.length) grid.textContent = "Inscreva-se em um canal para ele aparecer aqui.";
   }
   function carregarSite() { ultimos(inscricoes, $("gridSite")); }
   async function meuYouTube() {
@@ -596,7 +613,24 @@
     if (idPendente) criarOuTrocar(idPendente);
   }
 
+  let donoDe = "";
+  async function mostrarDono(v) {
+    const a = $("pmDono"); a.hidden = true; donoDe = v.id;
+    try {
+      let canalId = v.channelId;
+      if (!canalId) canalId = (await api("videos", { part: "snippet", id: v.id }))[0]?.snippet.channelId;
+      if (!canalId) return;
+      const s = (await api("channels", { part: "snippet", id: canalId }))[0]?.snippet;
+      if (!s || donoDe !== v.id) return;
+      a.href = "canal.html?id=" + encodeURIComponent(canalId);
+      a.querySelector("img").src = s.thumbnails.default.url;
+      a.querySelector("span").textContent = s.title;
+      a.hidden = false;
+    } catch {}
+  }
+
   function abrirPlayer(v) {
+    mostrarDono(v);
     $("pmTitulo").textContent = v.title || "";
     modal.classList.add("aberto");
     document.body.style.overflow = "hidden";
