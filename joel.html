@@ -1,1 +1,1179 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AurumPlay</title>
+<link rel="preconnect" href="https://www.youtube.com">
+<link rel="preconnect" href="https://i.ytimg.com">
+<link rel="preconnect" href="https://www.googleapis.com">
+<style>
+  :root { --bg:#0b0b0d; --surface:#161618; --text:#f2f2f2; --muted:#9a9aa2; --accent:#ff3b3b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
 
+  /* ---------- Cabeçalho ---------- */
+  header {
+    position: sticky; top: 0; z-index: 30;
+    display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
+    padding: 10px 20px;
+    background: rgba(11,11,13,.94); backdrop-filter: blur(8px);
+    border-bottom: 1px solid #1f1f23;
+  }
+  .logo { font-size: 20px; font-weight: 700; margin: 0; white-space: nowrap; }
+  .logo span { color: var(--accent); }
+  .nav { display: flex; gap: 6px; }
+  .nav-btn {
+    background: none; border: none; color: var(--muted); font-size: 15px; font-weight: 600;
+    padding: 8px 12px; border-radius: 8px; cursor: pointer;
+  }
+  .nav-btn:hover { color: var(--text); }
+  .nav-btn.ativa { color: var(--text); background: #222; }
+  #searchForm { display: flex; flex: 1; max-width: 560px; margin-left: auto; min-width: 200px; }
+  #q {
+    flex: 1; min-width: 0; padding: 10px 16px; font-size: 15px;
+    border: 1px solid #2a2a2f; border-right: none; border-radius: 22px 0 0 22px;
+    background: #101013; color: var(--text); outline: none;
+  }
+  #searchForm button {
+    padding: 10px 20px; font-size: 15px; font-weight: 600;
+    border: 1px solid #2a2a2f; border-radius: 0 22px 22px 0;
+    background: #222; color: var(--text); cursor: pointer;
+  }
+
+  .view { display: none; }
+  .view.ativa { display: block; }
+
+  /* ---------- Tela inicial ---------- */
+  .hero {
+    position: relative; height: 72vh; min-height: 420px; overflow: hidden;
+    background: linear-gradient(135deg, #1d1d2b, #0b0b0d);
+  }
+  .hero video {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0;
+  }
+  .hero::after {
+    content: ""; position: absolute; inset: 0; z-index: 1;
+    background: linear-gradient(to top, var(--bg) 0%, rgba(11,11,13,.55) 45%, rgba(11,11,13,.15) 100%);
+  }
+  .hero-content { position: absolute; z-index: 2; left: 0; right: 0; bottom: 48px; padding: 0 40px; max-width: 760px; }
+  .hero-content h2 { font-size: clamp(28px, 4vw, 48px); margin: 0 0 12px; line-height: 1.1; }
+  .hero-content p { margin: 0 0 22px; color: #d6d6dc; font-size: 16px; line-height: 1.5; }
+  .btn {
+    display: inline-block; padding: 12px 26px; border: none; border-radius: 6px;
+    font-size: 15px; font-weight: 600; cursor: pointer; background: var(--text); color: #000;
+  }
+  .btn:hover { opacity: .85; }
+  .btn.ghost { background: rgba(255,255,255,.15); color: var(--text); margin-left: 10px; }
+
+  section.lista { padding: 28px 20px 10px; }
+  section.lista h2 { font-size: 20px; margin: 0 0 16px; }
+  #msg { padding: 0 20px; color: var(--muted); min-height: 22px; }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 18px; padding: 0 20px 40px;
+  }
+  .empty { padding: 30px 20px; color: var(--muted); grid-column: 1 / -1; }
+
+  .card { cursor: pointer; border-radius: 10px; overflow: hidden; background: var(--surface); transition: transform .15s; }
+  .card:hover { transform: translateY(-3px); }
+  .thumb { position: relative; aspect-ratio: 16 / 9; background: #000; }
+  .card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .play-icon {
+    position: absolute; inset: 0; margin: auto; width: 52px; height: 52px; border-radius: 50%;
+    background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity .15s; pointer-events: none;
+  }
+  .card:hover .play-icon { opacity: 1; }
+  .play-icon::before {
+    content: ""; margin-left: 4px;
+    border-left: 14px solid #fff; border-top: 9px solid transparent; border-bottom: 9px solid transparent;
+  }
+  .card h3 {
+    font-size: 15px; margin: 10px 12px 4px; line-height: 1.3;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .card .canal-link { font-size: 13px; color: var(--muted); margin: 0 12px 12px; cursor: pointer; display: inline-block; }
+  .card .canal-link:hover { color: var(--text); text-decoration: underline; }
+
+  /* ---------- Shorts (um por tela, rolagem grudada) ---------- */
+  .shorts-feed {
+    height: calc(100vh - 66px); overflow-y: auto;
+    scroll-snap-type: y mandatory; overscroll-behavior: contain; background: #000;
+  }
+  .short {
+    height: calc(100vh - 66px); scroll-snap-align: start; scroll-snap-stop: always;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .short-frame {
+    position: relative; height: 100%; max-height: calc(100vh - 66px);
+    aspect-ratio: 9 / 16; background: #111; border-radius: 12px; overflow: hidden;
+  }
+  .short-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .short-info {
+    position: absolute; left: 14px; right: 14px; bottom: 16px; z-index: 2;
+    display: flex; flex-direction: column; gap: 4px; pointer-events: none;
+    text-shadow: 0 1px 4px rgba(0,0,0,.8);
+  }
+  .short-info strong { font-size: 15px; }
+  .short-info span { font-size: 13px; color: #ddd; }
+
+  /* ---------- Player próprio (modal) ---------- */
+  #playerModal {
+    position: fixed; inset: 0; z-index: 100; display: none; flex-direction: column;
+    background: rgba(0,0,0,.95);
+  }
+  #playerModal.aberto { display: flex; }
+  .pm-top { display: flex; align-items: center; gap: 12px; padding: 12px 18px; }
+  .pm-top h3 { flex: 1; margin: 0; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .icon-btn {
+    background: none; border: none; color: var(--text); font-size: 20px; cursor: pointer;
+    padding: 4px 8px; border-radius: 6px; min-width: 38px;
+  }
+  .icon-btn:hover { background: rgba(255,255,255,.1); }
+  .pm-stage { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 18px; min-height: 0; }
+  .pm-video {
+    position: relative; width: 100%; max-width: 1280px; aspect-ratio: 16 / 9;
+    background: #000; border-radius: 10px; overflow: hidden;
+  }
+  .pm-video #ytPlayer, .pm-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .click-layer { position: absolute; inset: 0; z-index: 2; cursor: pointer; }
+  .controls { position: relative; z-index: 3; max-width: 1280px; width: 100%; margin: 0 auto; padding: 10px 18px 16px; display: flex; flex-direction: column; gap: 8px; }
+  #seek { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .row .tempo { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 110px; }
+  .row .spacer { flex: 1; }
+  #vol { width: 100px; accent-color: var(--text); }
+
+  /* ---------- Tela cheia total: o vídeo cobre a tela inteira sem deformar ---------- */
+  #playerModal:fullscreen { background: #000; }
+  #playerModal:fullscreen .pm-top { display: none; }
+  #playerModal:fullscreen .pm-stage { position: absolute; inset: 0; padding: 0; overflow: hidden; }
+  #playerModal:fullscreen .pm-video {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    max-width: none; aspect-ratio: auto; border-radius: 0; overflow: hidden;
+  }
+  /* Mantém 16:9 e cobre a tela: se a tela for mais larga ou mais alta, o excesso é cortado */
+  #playerModal:fullscreen .pm-video iframe {
+    top: 50%; left: 50%; right: auto; bottom: auto;
+    transform: translate(-50%, -50%);
+    width: max(100vw, calc(100vh * 16 / 9));
+    height: max(100vh, calc(100vw * 9 / 16));
+  }
+  #playerModal:fullscreen .controls {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 4;
+    max-width: none; padding: 30px 24px 18px;
+    background: linear-gradient(transparent, rgba(0,0,0,.85));
+    transition: opacity .3s;
+  }
+  #playerModal:fullscreen.ocultar-controles .controls { opacity: 0; pointer-events: none; }
+
+  .hero.sem-video video { display: none; }
+
+  @media (max-width: 640px) {
+    .hero-content { padding: 0 20px; bottom: 28px; }
+    .btn.ghost { margin-left: 0; margin-top: 10px; }
+    #vol { display: none; }
+    #searchForm { order: 3; max-width: none; width: 100%; margin-left: 0; }
+    .nav-btn { padding: 6px 8px; font-size: 14px; }
+  }
+  .inscrever { display:block; margin:0 12px 12px; padding:7px 14px; border:0; border-radius:18px; background:var(--accent); color:#fff; font-weight:600; cursor:pointer; pointer-events:auto; }
+  .inscrever.sim { background:#333; }
+  .dono { display:flex; align-items:center; gap:8px; color:var(--text); text-decoration:none; font-size:13px; }
+  .dono[hidden] { display:none; }
+  .dono img, .canal-box img.foto { width:44px; height:44px; border-radius:50%; border:2px solid var(--accent); object-fit:cover; }
+  .canal-box > a { display:flex; align-items:center; gap:10px; margin:0 0 8px; color:var(--text); text-decoration:none; font-weight:600; }
+  .discord { background:#5865f2; color:#fff; border:0; border-radius:18px; padding:8px 14px; font-weight:600; cursor:pointer; margin-left:12px; }
+  .progresso { background:#444; height:4px; margin-bottom:22px; }
+  .progresso[hidden] { display:none; }
+  .progresso i { display:block; height:4px; background:#ff0000; }
+  .progresso small { display:block; padding:2px 12px 0; color:#ff8080; font-size:12px; white-space:nowrap; }
+  .topo { display:flex; align-items:center; gap:8px; margin-left:8px; }
+  .topo button { display:flex; align-items:center; gap:6px; background:none; border:0; color:var(--text); cursor:pointer; font-weight:700; padding:2px; }
+  .topo img, .item img { width:34px; height:34px; object-fit:contain; }
+  .coroa { width:40px; height:32px; }
+  dialog { background:var(--surface); color:var(--text); border:1px solid var(--accent); border-radius:14px; width:min(92vw,440px); max-height:85vh; padding:16px; }
+  dialog::backdrop { background:rgba(0,0,0,.75); }
+  .item { display:flex; align-items:center; gap:10px; margin:8px 0; }
+  .item span { flex:1; }
+  .item .btn { padding:7px 14px; }
+  .seta { position:absolute; bottom:110px; right:10px; z-index:3; width:46px; height:46px; border-radius:50%; border:0; background:rgba(0,0,0,.65); color:#fff; font-size:24px; cursor:pointer; }
+  .social { display:flex; gap:18px; justify-content:center; align-items:center; padding:8px; }
+  .social button { display:flex; flex-direction:column; align-items:center; gap:2px; background:none; border:0; color:#fff; cursor:pointer; font-size:13px; pointer-events:auto; }
+  .social svg, .social img { width:32px; height:32px; }
+  .short-frame .social { position:absolute; right:6px; bottom:170px; z-index:3; flex-direction:column; filter:drop-shadow(0 0 3px #000); }
+  #playerModal:fullscreen #pmSocial { display:none; }
+  dialog input, dialog textarea, dialog select, #tagBusca { display:block; width:100%; margin:6px 0; padding:9px; background:#111; color:#fff; border:1px solid #444; border-radius:8px; font:inherit; }
+  #pVideo { width:100%; max-height:55vh; background:#000; }
+  .chip { background:#222; color:#8ab4ff; border:0; border-radius:12px; padding:4px 10px; margin:2px; cursor:pointer; }
+  .perfil-card { display:flex; flex-direction:column; align-items:center; gap:8px; color:var(--text); text-decoration:none; padding:14px; }
+  .perfil-card .foto { width:88px; height:88px; border-radius:50%; border:3px solid var(--accent); }
+  .selo { width:20px; height:20px; vertical-align:middle; margin-left:4px; }
+  .coroa { width:52px; height:48px; filter:drop-shadow(0 0 5px var(--brilho)); animation:pulsar 2s ease-in-out infinite; }
+  .item { background:#111; border:1px solid #333; border-radius:12px; padding:8px; }
+  @keyframes pulsar { 50% { filter:drop-shadow(0 0 11px var(--brilho)); } }
+  @media (prefers-reduced-motion:reduce) { .coroa { animation:none; } }
+  header { flex-wrap:wrap; row-gap:8px; }
+  header nav { display:flex; overflow-x:auto; max-width:100%; }
+  header .nav-btn { white-space:nowrap; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+</head>
+<body>
+
+<header>
+  <h1 class="logo">Aurum<span>Play</span></h1>
+  <nav class="nav">
+    <button class="nav-btn ativa" data-view="home">Início</button>
+    <button class="nav-btn" data-view="shorts">Shorts</button>
+    <button class="nav-btn" data-view="subs">Inscrições</button>
+    <button class="nav-btn" data-view="assistidos">Assistidos</button>
+    <button class="nav-btn" data-view="comunidade">Comunidade</button>
+  </nav>
+  <form id="searchForm">
+    <input id="q" type="search" placeholder="Pesquisar vídeos..." autocomplete="off" required>
+    <button type="submit">Buscar</button>
+  </form>
+  <div class="topo">
+    <button id="saldoBtn" aria-label="Aurums e patentes"><span id="minhaCoroa"></span><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADgAAAAvCAMAAACBi/kPAAAAkFBMVEUYVy6emyD30C4cKh5OTk5kZWRnpTKQkJDj3E1TtkbYphaZzEwsmkRhXiVsbW6mpqfT1dQMc0AgjDxvw0mMaxWuskqwxjhBOCh8gH5+gICEhoS/v8XQfxHDvsgAAAA4tUoIlUMWFhf9lQQCaDUEdjopqkoEh0L751Eao0f6vA4mJicVJhv+/v41Njb7wxcMhT24VT4cAAAAMHRSTlP////+3aL/VP///////HAzIP3//////+17c4Uo/zMA///////////////+/wjz//8h/aFJAAAEAklEQVR42pWW66KaOhCFE0AQFC/sS6/nmJgQEFDe/+26ZhJAbbvb5sd2i/kyK5NZQ8T/H44hS5LVfvjv8NMv4kPusLpq3V2Ta7I7/BU4+I990ulY9BqjS1aHP4LDLlllA2QinKhPWxELwej+Y/Cw6rS+rnb46MFh4E8ldBzfR/0ZzJJYx5DXxXH5tn7JT2FUZRx31znqMzisWB/kaV2um6ZZbwKab95KLAl0+AX4jfWxvFI2xEVRIVN+UK2bAqj2UcWTTMR54xgva4Jul8stiihqbY283W5F2TM6iGeZ5XrN8l7eA+TDSmusjKJmk2/pfK67O5BP7a1hgS+Imb4HCCsUhTmO+ErPT4Qm4lEmfsPEIp3yQRBGcS5Ga4ooPK/FAnJxiY3fVNpOZ5DK4nK7nM/nAlLTwG1tPIMHklnRxAjycqdmNE+LM4HGuto/GY1dImadFtsgbx2lSgEN81xKoLTO+ipCaLeAu7hXS4y0rhUNzKxH8+pBY2qWCe5OKkDHE3kohKspqqJ5kkFjnCKZZnTGPIEz2rLSulXqiPVnqU6NFM6Y4x3Y9Vsfw2/EK61bzA5SAThlibuXijPsx3n+dlQcjlCsnwaptq6d5yapw2c6Q3+0NN9aTgwJpj0FcIR8bM9z3Up443pH0GHktbKq9aJbNWLe61nKsxxZqjk6A8fFyV544/ozJEugTqtZ6Ulh/VSiMFLkhbRYg0Lt0AlEduTGwmPTUKlGMiXGb9iYyhu53iLRWIa6zwpWFsmdTDYCeSlXAbUmX889oG5HQ0beUQsQx5CWU1pwgZPYnBJcoV7ryttsQk/QGWe+5wgt+PDgUjZtE4VZNRKUz44M7cP2eheaVUKgUtxgGp4SdI2jyv0T3wg2eY4C7OM7kE5MFn6Dk4dx8tUpfy9ugELTuklj7QNI2adKLi4XmU9eNSOlOt3QnqMbr4l6NX33KLVmC5yDTDLB5LJ8U3D3uHC9Ct19WUCkvfJgys5nry49AG2Bug7XKyJmAfykRYs6mUBY0XvVqcWfJ98+pHFGz2BJUttJKiqNDQCpi8kgQQZriQWkysGMELFFhq0jE0z12nKmZGgfdyC9BHsxzlJR2PCgs6OaUCxz5J9LKtQkvOnEkFFH7cti2qPyXnWhB9B3F0AUapINy2uO0fgVqMREx5zgsuBSH52X+v0T3sr7hxfrMKE4DlgAOYi1aSdTknSAr7H30+OLNaCUppY9rulfj0I6pIK7fh1+cQcIexWjsuRxrELbpCO2aBdlSdv7za1jQgW9OZMFRXOFhD7Z//664lFeG1cWQiEA2Qpt5qN7DqEhdYeM0F4cjyxh+NPNathPJ0WrEEptJvvHuxwJiO9P729BRp9vcX78AIjIHcdMKemxAAAAAElFTkSuQmCC" alt="Aurums"><span id="saldo">0</span></button>
+    <button id="cfgBtn" aria-label="Configurações"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADgAAAA4CAMAAACfWMssAAAAkFBMVEVZYmmSmZ1ldoirq6xXYWkgLTvEz9aio6TT09ReZWyfn59eYGYjKC8yNkp5foS+0do7SFU9SFR+g4vLvb06P0g8Q1A+SlCes8D/AP8AAAA0RViGmavN1tvm6u0sOkqVp7WrucU1S2Ta4+bs9fW3xc2Wl5hHWGskMD7R2+FTZHU3UmtzhZT+/v53jKJ9kqWksr0ht7COAAAAMHRSTlPs7vojn///WRlgnSEoIFf/1bAwE1wmfv8BAP3+///+/v//////+f7///7//Ab///6S0ynlAAAFGElEQVR42o2XCXPjKBCFAaHLmUzm2CtIQheShdDx///dvgbJ9tTGk6XKiauUT6/pbl4T9v5kvfw4vqQyf/ngOfsIen3JJWOZ/x4xJ5jMf34OLqBc0dRK/vnl9csP6eq6cJbJ9BMwwl82xjS7sEJw7sDVRVFs9ojgKfjCEmDHSrpuCmAxapn9FlyYOcB9r/dpmhoPCqW0XJ6Cy/s/+SNYm2kqD0Gl1NfnipHk5hHcS0gSWFhIsq8fgEuETy72MnkE75KF1SCz/4KocySHpDTmJgkWuywPyW3UmvM8+xVcIpYMrCi9Hjh83pCY6a0xU5kESaeUteOZoROUe9+X4JJQjPBj6mgdktsmhFutzpdHMOdV31cBBFI7O7btaJ3pkqSbkgBu27oKrdIH8IWVXVV5sKl5LWbVtopW67q+78rGgyuWUzGLTnBZZFOVFZHgagcxv4jUFuRkbuA6xlefWw/mNcL0kuBEe1uedCRZH6BDrLG+LAFEoH01QbIv0Vvtr6BSBmkzJ+gQa8zSxYORHBu8tesr/sAprRVjzEuiCbZjjx4copCc6FtDKa2Sws03TDE+DAPnbOzwVuMVnRjxvljz9ABFTxuZ6s22gQQG6pJG0c9FlnhGkihGq2ld2SWAf6D6kDQQnD2oSe0ShVL/VVI4xoNWERhbnhH4RaL6kNxJcIamHiGXnqcvKJb1SmAg1RB5cCCur2oShCJxPLqdA9khq2XZbBv6yY4+Vpd6sPZgVwgCZ9reA/cq+97UkCxWN2KR5IicRS848x6cNtGSohbDcOeWV973e0GSq1AAQ7o5k4NBzxBYrh6kQB+tMEfm6mJHHxejB4VPN2Ooe/cAttoNlwc/i0RHDUWSOxVXae7zxiT0Ok8i1GOHD4KLxD7ocDSQtNS7ivuNQJHAzieHsqrsY2bec2S88w6QYJdURxaeH+BE57heUUc8uNy5lM5j8BySLNbxasNOThA77c2KVgV4jzRnZdK/Ba8Kkjo+XsxY5UOlzFYFdqnZrRZZLt5oBhSBhKRhMcj0AMu9OSSTDVZmh5BTDK1hus8OSJqpuGKFUcCsE63A84msoymwTytzGpDSwYw7U9/AtYEgwNiPAibVPI9wstIHCxLT0AlX1AbuT1ZyA7dCxAReY5jOwjKJqhcAvVtVCXz/b/JVv3j9CCIznlMDzxaGWT3PtgyS3umag2v2g6vrdRxdsSnPXa+Mepkt76ma24JOXACrxExVN9HQOUE3K7L/gKEeVBBG7oh2KBHrKWmSrupg6CcogtvhGBKHXuVZsMcslxzcKdkZSFLEASwEHUJPnoLpOQIiTAACp3OXmP2dCaE64jypiYzR45ebk8u984o3yaasuhIgry1WAIO/hcwcYMSayiueZNkYLwlQnaDWTDB9ZOY2O1Q9kaQZxZ6UE6ZTU2Iu0ihn2oPBaC+ShczcxpxULoEhi1jjViRwNfI3HLQNt7GypOeNdlmy6JI+TuRFKrt3XMexEnacW3tIci7iqzq4YLRL9gsYfWvnYqTOmBHaPOJSVVUTBnOLNtOWbO3JXe6rwuH3h2Yex3k2Zm8KO/vqUQV4mj27PabfAhnTFUpxMR7TEcXT/LL85r4aSdVShUfcMRno9k66S/QcXChDZ1yp0PeJjOsCj35/Q0a3k0+nPs0EEot+YcMn4Hv0ncpMG8q+Kz/NtbJUis9A3FzSw/8j6moWxvnlPzn98E5+/Eql5B6Kovf/+1+AV8QLUlDPnv8L2qJJ1qjbMxoAAAAASUVORK5CYII=" alt=""></button>
+  </div>
+</header>
+
+<!-- ===== Início ===== -->
+<main id="view-home" class="view ativa">
+  <div class="hero" id="hero">
+    <video id="heroVideo" autoplay muted loop playsinline preload="auto">
+      <source src="video.mp4" type="video/mp4">
+    </video>
+    <div class="hero-content">
+      <h2>Bem-vindo ao AurumPlay</h2>
+      <p>Seus canais, seus jogos e seus vídeos favoritos num só lugar.</p>
+      <button class="btn" id="assistirBtn">Assistir</button>
+      <button class="btn ghost" id="somBtn">Ativar som</button>
+    </div>
+  </div>
+
+  <section class="lista">
+    <h2 id="tituloPrincipal">Em alta no Brasil</h2>
+  </section>
+  <div id="msg"></div>
+  <div class="grid" id="gridPrincipal"></div>
+</main>
+
+<!-- ===== Shorts ===== -->
+<main id="view-shorts" class="view">
+  <div class="shorts-feed" id="shortsFeed"></div>
+</main>
+
+<main id="view-subs" class="view">
+  <section class="lista"><h2>Inscrições do site</h2></section>
+  <div class="grid" id="gridSite"></div>
+  <section class="lista"><h2>Do meu YouTube</h2><button class="btn" id="ytBtn">Conectar meu YouTube</button></section>
+  <div class="grid" id="gridYT"></div>
+</main>
+
+<dialog id="cfg">
+  <h3>Configurações</h3>
+  <div id="cfgConta"></div>
+  <h3>Aurums e patentes</h3>
+  <p id="resumo">Entre com Discord para ganhar Aurums.</p>
+  <div id="loja"></div>
+  <form method="dialog"><button class="btn">Fechar</button></form>
+</dialog>
+
+<main id="view-assistidos" class="view"><section class="lista"><h2>Vídeos que você assistiu</h2></section><div class="grid" id="gridVistos"></div></main>
+<main id="view-comunidade" class="view">
+  <section class="lista"><h2>Comunidade AurumPlay</h2><button class="btn" id="lancarBtn">🚀 Lançar vídeo</button>
+    <input id="tagBusca" placeholder="Filtrar por #hashtag" aria-label="Filtrar por hashtag"></section>
+  <div class="grid" id="gridCom"></div>
+</main>
+<dialog id="ecosDlg"><h3>Ecos</h3><div id="ecosLista"></div><form id="ecoForm"><input id="ecoTexto" maxlength="300" placeholder="Deixe seu Eco" aria-label="Seu Eco"><button class="btn">Ecoar</button></form><p id="ecoMsg"></p><form method="dialog"><button class="btn">Fechar</button></form></dialog>
+<dialog id="shareDlg"><h3>Espalhar</h3><div id="shareLinks"></div><form method="dialog"><button class="btn">Fechar</button></form></dialog>
+<dialog id="lancarDlg"><h3>Lançar vídeo</h3><form id="lancarForm">
+  <input type="file" id="lArq" accept="video/mp4,video/webm,video/quicktime" required aria-label="Arquivo de vídeo">
+  <input id="lTitulo" maxlength="100" placeholder="Título" required aria-label="Título">
+  <textarea id="lDesc" maxlength="2000" placeholder="Descrição" aria-label="Descrição"></textarea>
+  <input id="lTags" placeholder="#hashtags (pode criar as suas)" aria-label="Hashtags">
+  <select id="lTipo" aria-label="Tipo"><option value="video">Vídeo</option><option value="short">Short</option></select>
+  <select id="lVis" aria-label="Quem pode ver"><option value="publico">Público</option><option value="privado">Privado</option><option value="link">Só quem tem o link</option></select>
+  <button class="btn">Lançar</button></form><p id="lMsg">Até 50 MB, 3 por dia. Envie só vídeos seus.</p><form method="dialog"><button class="btn">Fechar</button></form></dialog>
+<dialog id="postDlg"><video id="pVideo" controls playsinline></video><h3 id="pTitulo"></h3><p id="pInfo"></p><p id="pDesc"></p><div id="pTags"></div><div id="pSocial"></div><button class="btn" id="pAcao"></button><form method="dialog"><button class="btn">Fechar</button></form></dialog>
+
+<!-- ===== Player próprio ===== -->
+<div id="playerModal" role="dialog" aria-modal="true">
+  <div class="pm-top">
+    <a id="pmDono" class="dono" hidden><img alt=""><span></span></a>
+    <h3 id="pmTitulo"></h3>
+    <button class="icon-btn" id="fecharBtn" aria-label="Fechar">✕</button>
+  </div>
+  <div class="pm-stage">
+    <div class="pm-video">
+      <div id="ytPlayer"></div>
+      <div class="click-layer" id="clickLayer"></div>
+    </div>
+  </div>
+  <div id="pmSocial"></div>
+  <div class="controls">
+    <input id="seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="Progresso">
+    <div class="row">
+      <button class="icon-btn" id="playBtn" aria-label="Reproduzir ou pausar">▶</button>
+      <span class="tempo" id="tempo">0:00 / 0:00</span>
+      <span class="spacer"></span>
+      <button class="icon-btn" id="muteBtn" aria-label="Mudo">🔊</button>
+      <input id="vol" type="range" min="0" max="100" value="100" aria-label="Volume">
+      <button class="icon-btn" id="fullBtn" aria-label="Tela cheia">⛶</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ============================================================
+  // Cole aqui a SUA NOVA chave de API.
+  // Restrinja-a no Google Cloud (referenciador HTTP + YouTube Data API v3).
+  // ============================================================
+  // ---------- Supabase (a chave abaixo é a pública "anon"; a do YouTube fica no banco) ----------
+  const SB_URL = "https://cdxjtdixdkfefgxvbkeo.supabase.co/functions/v1/api";
+  const SB_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNkeGp0ZGl4ZGtmZWZneHZia2VvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxMzc5MzYsImV4cCI6MjExMzcxMzkzNn0.ejbT0GTuvPVPJ5uB5cb84ehP4JesgbQJc85b2zyY7QM";
+  async function servidor(corpo) {
+    const res = await fetch(SB_URL, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + SB_ANON }, body: JSON.stringify(corpo) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.erro || data.message || res.status);
+    return data;
+  }
+  function ler(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }
+  function gravar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  let device = ler("device");
+  if (!device) { device = crypto.randomUUID(); gravar("device", device); }
+  let inscricoes = ler("inscricoes") || [];
+  // ---------- Login com Discord, sincronização e vídeos assistidos ----------
+  const sb = window.supabase?.createClient("https://cdxjtdixdkfefgxvbkeo.supabase.co", SB_ANON);
+  let assistidos = ler("assistidos") || {};
+  const sessao = async () => (await sb?.auth.getSession())?.data.session;
+  const CHAVES = ["historico", "buscas", "inscricoes"];
+
+  async function sincronizar() {
+    const s = await sessao();
+    const d = await servidor({ a: "load", device, token: s?.access_token });
+    // se este aparelho já é desta conta, vale o que está salvo nela; senão, junta tudo
+    const daConta = s && ler("dono") === s.user.id;
+    for (const k of CHAVES) {
+      if (!d[k]) continue;
+      const lista = daConta ? d[k] : [...(ler(k) || []), ...d[k]];
+      gravar(k, [...new Map(lista.map((x) => [x.id || x, x])).values()].slice(0, 100));
+    }
+    assistidos = ler("assistidos") || {};
+    for (const [id, p] of Object.entries(d.assistidos || {})) assistidos[id] = Math.max(p, assistidos[id] || 0);
+    gravar("assistidos", assistidos);
+    if (s) gravar("dono", s.user.id);
+    inscricoes = ler("inscricoes") || [];
+    repintar();
+    return true;
+  }
+  const pronto = new Promise((ok) => addEventListener("DOMContentLoaded", () => sincronizar().then(ok, () => ok(false))));
+
+  async function salvar() {
+    if (!(await pronto)) return; // nunca grava por cima sem ter carregado antes
+    const corpo = { a: "save", device, assistidos, token: (await sessao())?.access_token };
+    for (const k of CHAVES) corpo[k] = ler(k) || [];
+    servidor(corpo).catch(() => {});
+  }
+  pronto.then((ok) => { if (ok) salvar(); });
+
+  function progresso(id) {
+    const el = document.createElement("div");
+    el.className = "progresso"; el.dataset.vid = id;
+    el.append(document.createElement("i"), document.createElement("small"));
+    pintarProgresso(el);
+    return el;
+  }
+  function pintarProgresso(el) {
+    const p = assistidos[el.dataset.vid] || 0;
+    el.hidden = !p;
+    el.firstChild.style.width = p * 100 + "%";
+    el.lastChild.textContent = p >= 1 ? "✓ Você assistiu esse vídeo completo" : "";
+  }
+  function repintar() {
+    document.querySelectorAll(".progresso").forEach(pintarProgresso);
+    document.querySelectorAll(".inscrever").forEach((b) => b.pintar());
+  }
+  addEventListener("pageshow", () => { assistidos = ler("assistidos") || {}; inscricoes = ler("inscricoes") || []; repintar(); });
+
+  addEventListener("DOMContentLoaded", async () => {
+    const b = document.createElement("button");
+    b.className = "discord"; b.style.marginLeft = "0";
+    const s = await sessao();
+    b.textContent = s ? "Sair (" + (s.user.user_metadata.full_name || s.user.user_metadata.name || "conta") + ")" : "Entrar com Discord";
+    b.addEventListener("click", async () => {
+      if (!sb) return alert("O login não carregou. Atualize a página.");
+      if (!s) {
+        const { error } = await sb.auth.signInWithOAuth({ provider: "discord", options: { redirectTo: location.origin + location.pathname + location.search } });
+        if (error) alert(error.message);
+        return;
+      }
+      await sb.auth.signOut();
+      [...CHAVES, "assistidos", "dono", "device"].forEach((k) => { try { localStorage.removeItem(k); } catch {} });
+      location.reload();
+    });
+    (document.getElementById("cfgConta") || document.querySelector("header")).append(b);
+  });
+
+
+  // ---------- Conta do YouTube ----------
+  let ytToken = null, ytCliente = null, ytDepois = null;
+  servidor({ a: "config" }).then(({ clientId }) => {
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client";
+    s.onload = () => { ytCliente = google.accounts.oauth2.initTokenClient({ client_id: clientId,
+      scope: "https://www.googleapis.com/auth/youtube.force-ssl",
+      callback: (r) => { if (r.access_token) { ytToken = r.access_token; if (ytDepois) ytDepois(); } } }); };
+    document.head.append(s);
+  }).catch(() => {});
+  async function youtube(caminho, opcoes = {}) {
+    const res = await fetch("https://www.googleapis.com/youtube/v3/" + caminho, { ...opcoes, headers: { Authorization: "Bearer " + ytToken, "Content-Type": "application/json" } });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || res.status);
+    return data;
+  }
+  function inscrever(channelId) {
+    const fazer = () => youtube("subscriptions?part=snippet", { method: "POST", body: JSON.stringify({ snippet: { resourceId: { kind: "youtube#channel", channelId } } }) })
+      .then(() => alert("Inscrito no seu YouTube também!")).catch((e) => alert("No YouTube: " + e.message));
+    if (ytToken) fazer();
+    else if (ytCliente) { ytDepois = () => { ytDepois = null; fazer(); }; ytCliente.requestAccessToken(); }
+  }
+  function botaoInscrever(id, nome) {
+    const b = document.createElement("button");
+    b.className = "inscrever";
+    const pintar = () => { const s = inscricoes.some((c) => c.id === id); b.textContent = s ? "Inscrito ✓" : "Inscrever-se"; b.classList.toggle("sim", s); };
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const tinha = inscricoes.some((c) => c.id === id);
+      inscricoes = tinha ? inscricoes.filter((c) => c.id !== id) : [{ id, nome }, ...inscricoes].slice(0, 100);
+      gravar("inscricoes", inscricoes);
+      salvar();
+      pintar();
+      if (!tinha) inscrever(id);
+    });
+    b.pintar = pintar;
+    pintar();
+    return b;
+  }
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- Armazenamento local (provisório, até existir o banco de dados) ----------
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+    set(k, v) { gravar(k, v); salvar(); }
+  };
+  let historico = store.get("historico", []);
+  let buscas = store.get("buscas", []);
+  let listaAtual = [];
+  let viewAtiva = "home";
+
+  // ---------- API ----------
+  async function api(endpoint, params) {
+    return (await servidor({ a: "yt", endpoint, params })).items || [];
+  }
+
+  function normalizar(item) {
+    let id = typeof item.id === "string" ? item.id : item.id?.videoId;
+    if ((ler("bloqueados") || []).includes(id)) id = "";
+    const s = item.snippet || {};
+    const t = s.thumbnails || {};
+    return {
+      id,
+      title: s.title || "",
+      channel: s.channelTitle || "",
+      channelId: s.channelId || "",
+      thumb: (t.high || t.medium || t.default || {}).url || ""
+    };
+  }
+
+  // ---------- Navegação ----------
+  function mostrarView(nome) {
+    viewAtiva = nome;
+    document.querySelectorAll(".view").forEach((v) => v.classList.toggle("ativa", v.id === "view-" + nome));
+    document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("ativa", b.dataset.view === nome));
+    if (nome === "shorts") carregarShorts();
+    if (nome === "home") carregarInicio();
+    if (nome === "subs") carregarSite();
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", () => mostrarView(b.dataset.view)));
+
+  // ---------- Algoritmo: interesses a partir de histórico e buscas ----------
+  const STOP = new Set(["para","com","como","uma","uns","dos","das","que","não","mais","por","sobre","ao","vivo","video","vídeo","youtube","shorts","this","with","from","the","and"]);
+
+  function termosInteresse() {
+    const cont = {};
+    const somar = (texto, peso) => {
+      texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .split(/[^a-z0-9]+/).forEach((p) => {
+          if (p.length > 3 && !STOP.has(p)) cont[p] = (cont[p] || 0) + peso;
+        });
+    };
+    historico.forEach((v) => somar((v.title || "") + " " + (v.channel || ""), 1));
+    buscas.forEach((b) => somar(b, 2));
+    return Object.entries(cont).sort((a, b) => b[1] - a[1]).slice(0, 4).map((e) => e[0]);
+  }
+
+  // ---------- Início ----------
+  let termosUsados = null;
+
+  async function carregarInicio() {
+    const termos = termosInteresse().join(" ");
+    if (termos === termosUsados && listaAtual.length) return; // não gasta cota à toa
+    termosUsados = termos;
+
+    if (termos) {
+      const ok = await buscar(termos, "Para você", false);
+      if (ok) return;
+    }
+    await emAlta();
+  }
+
+  // ---------- Rolagem sem fim: 50 vídeos por vez ----------
+  const POPULARES = { endpoint: "videos", params: { part: "snippet", chart: "mostPopular", regionCode: "BR", maxResults: "50" } };
+  let fonte = null, carregandoMais = false, rodada = 0;
+
+  async function pagina(f, token) {
+    const d = await servidor({ a: "yt", endpoint: f.endpoint, params: token ? { ...f.params, pageToken: token } : f.params });
+    return { lista: (d.items || []).map(normalizar).filter((v) => v.id), proxima: d.nextPageToken || "" };
+  }
+
+  async function abrirLista(f) {
+    const minha = ++rodada;
+    fonte = null;
+    const p = await pagina(f);
+    if (minha !== rodada) return null;
+    fonte = { ...f, proxima: p.proxima };
+    mostrarLista(p.lista);
+    return p.lista;
+  }
+
+  async function carregarMais() {
+    if (!fonte || carregandoMais || viewAtiva !== "home") return;
+    const minha = rodada;
+    // acabou a pesquisa: continua com os vídeos em alta
+    const f = fonte.proxima ? fonte : fonte.endpoint === "search" ? { ...POPULARES, proxima: "" } : null;
+    if (!f) return;
+    carregandoMais = true;
+    try {
+      const p = await pagina(f, f.proxima);
+      if (minha === rodada) {
+        fonte = { ...f, proxima: p.proxima };
+        const ja = new Set(listaAtual.map((v) => v.id));
+        const novos = p.lista.filter((v) => !ja.has(v.id));
+        listaAtual.push(...novos);
+        $("gridPrincipal").append(...novos.map(criarCard));
+      }
+    } catch (err) { setMsg("Erro: " + err.message); fonte = null; }
+    carregandoMais = false;
+  }
+  addEventListener("scroll", () => {
+    if (innerHeight + scrollY > document.body.scrollHeight - 1200) carregarMais();
+  }, { passive: true });
+
+  async function emAlta() {
+    setMsg("Carregando...");
+    $("tituloPrincipal").textContent = "Em alta no Brasil";
+    try {
+      if (await abrirLista(POPULARES)) setMsg("");
+    } catch (err) { setMsg("Erro: " + err.message); }
+  }
+
+  async function buscar(termo, titulo, registrar = true) {
+    if (registrar) registrarBusca(termo);
+    $("tituloPrincipal").textContent = titulo || `Resultados para "${termo}"`;
+    setMsg("Buscando...");
+    try {
+      const lista = await abrirLista({ endpoint: "search", params: { part: "snippet", type: "video", maxResults: "50", q: termo } });
+      if (!lista) return true;
+      setMsg(lista.length ? "" : "Nenhum vídeo encontrado.");
+      return lista.length > 0;
+    } catch (err) {
+      setMsg("Erro: " + err.message);
+      return false;
+    }
+  }
+
+  function registrarBusca(t) {
+    buscas = [t, ...buscas.filter((x) => x !== t)].slice(0, 20);
+    store.set("buscas", buscas);
+    shortsCarregados = false; // os shorts seguem a última pesquisa
+  }
+
+  function setMsg(t) { $("msg").textContent = t; }
+
+  function mostrarLista(lista) {
+    listaAtual = lista;
+    const grid = $("gridPrincipal");
+    grid.innerHTML = "";
+    lista.forEach((v) => grid.appendChild(criarCard(v)));
+  }
+
+  // Abre o canal em nova aba e o vídeo no nosso player
+  function abrirVideo(v) {
+    abrirPlayer(v);
+  }
+
+  function abrirCanal(channelId) {
+    location.href = "canal.html?id=" + encodeURIComponent(channelId);
+  }
+
+  function criarCard(v) {
+    const card = document.createElement("div");
+    card.className = "card";
+
+    const wrap = document.createElement("div");
+    wrap.className = "thumb";
+    const img = document.createElement("img");
+    img.src = v.thumb;
+    img.alt = v.title;
+    img.loading = "lazy";
+    const icon = document.createElement("div");
+    icon.className = "play-icon";
+    wrap.append(img, icon);
+
+    const h3 = document.createElement("h3");
+    h3.textContent = v.title;
+
+    const canal = document.createElement("span");
+    canal.className = "canal-link";
+    canal.textContent = v.channel;
+    canal.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (v.channelId) abrirCanal(v.channelId);
+    });
+
+    card.append(wrap, progresso(v.id), h3, canal);
+    if (v.channelId) card.append(botaoInscrever(v.channelId, v.channel));
+    card.addEventListener("click", () => abrirVideo(v));
+    return card;
+  }
+
+  $("assistirBtn").addEventListener("click", () => {
+    if (listaAtual.length) abrirVideo(listaAtual[0]);
+    else $("gridPrincipal").scrollIntoView({ behavior: "smooth" });
+  });
+
+  $("searchForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const termo = $("q").value.trim();
+    if (!termo) return;
+    mostrarView("home");
+    buscar(termo);
+  });
+
+  // ---------- Inscrições ----------
+  // só os perfis
+  async function ultimos(canais, grid) {
+    grid.textContent = "Carregando...";
+    const caixas = await Promise.all(canais.slice(0, 50).map(async (canal) => {
+      const info = (await api("channels", { part: "snippet,statistics", id: canal.id }).catch(() => []))[0];
+      if (!info) return null;
+      const a = document.createElement("a"); a.className = "perfil-card"; a.href = "canal.html?id=" + encodeURIComponent(canal.id);
+      const img = document.createElement("img"); img.className = "foto"; img.src = info.snippet.thumbnails.default.url; img.alt = "";
+      const nome = document.createElement("strong"); nome.textContent = info.snippet.title;
+      if (Number(info.statistics?.subscriberCount) >= 100000) nome.append(selo());
+      a.append(img, nome);
+      return a;
+    }));
+    grid.replaceChildren(...caixas.filter(Boolean));
+    if (!grid.children.length) grid.textContent = "Inscreva-se em um canal para ele aparecer aqui.";
+  }
+  function carregarSite() { ultimos(inscricoes, $("gridSite")); }
+  async function meuYouTube() {
+    try {
+      const d = await youtube("subscriptions?part=snippet&mine=true&maxResults=12&order=relevance");
+      await ultimos(d.items.map((x) => ({ id: x.snippet.resourceId.channelId })), $("gridYT"));
+    } catch (e) { $("gridYT").textContent = "Erro: " + e.message; }
+  }
+  $("ytBtn").addEventListener("click", () => {
+    if (ytToken) return meuYouTube();
+    if (!ytCliente) return alert("Aguarde um instante e toque de novo.");
+    ytDepois = () => { ytDepois = null; meuYouTube(); };
+    ytCliente.requestAccessToken();
+  });
+
+  // ---------- Pulsos, Gelos, Ecos, Espalhar e Comunidade ----------
+  const ICONE_SELO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADgAAAA4CAMAAACfWMssAAAAkFBMVEVepOBKn+qq09s1keWSr9sylOwzkPMbffIbifJzs/HU6PZ/f39qdOlcqbLR19EAbv7//wDf36tan+qsrKyGvfAAAP8Af38nfe5/f79/wuz/AP8BeP4BhP4AAAD8/f1TpvGLw/AJkvwnh+9pqvAtmfApiPAmlvA2iegmh/AllfIVe/QUifTh7vf///8WkfY5mOixMElBAAAAMHRSTlMhVAonFW/8pLL//wIEBAj/AQWIBP8BAnoEKgH+/gD////5j/+Ry61QssnS0f8BylPdg3TfAAACU0lEQVR42pXXaZ+yIBAA8MEj3a6tPZ4L0gWPNNf6/t/uQbQE4nCnF/ZL/2EwgxOcbBGUlJaB9TToHxwhFFdDTXjUf8V3hND7YITarozD8NYSEe0tDOPy2qLAA5G4vOvII65XQgml4Ia7mpiD1uCEiFgDWWG/2UFrhy3sNv0zPEDMWEqckZYlgoMGoSL+oJS2oMEbwUP4bazBeIT4p3DDJuiTtNwo8FeD8TJZqxAI9sl8NR5BgoAqjD3yK8vycT0RTDBADVbD7O6S1EPGA68HgrFPCpet82k50TuHUGHsk6ObJc94/kqxW+KHy7Kv6WYHGDDslLKbfuWwpfDJOWOXNDhCbmJWw4tDGt01FBA6bJVGR64goLQcq5UqzY5QdFKXY7Vev6jS6MSQEDWS4+cVObvvXFnbOgKmOkXK42k5UYLuJOlwvEguz5e9GJwOO4jvMJ+vK7zjEQRzxhWZPOaH05UBL6vGJD9s8zknuZSrkpTdc32OuTrPj0EKp8sp5eQkf5K5qbK7McmVsirMTpPiVrVCLsxOlaKQQSvHwuwUmYo9R98cC3VeTLIZ4A5ho3xykkTRMDlHSAzS4O6Swf7+CND31sLshGwBpIdOpM2QtodIsouUp9VngpcFSf8psF8MWa/C3/h1GYxVyPPudZF89Elzu7JEEVLp7coJzrxDujhZw+IbmHq5wzZyjFtF297eBIJ9PHf3uLUuC9u6G91xyIvkk05Mi6fRPb2jJGFngHsn0vD3Z5am5z++Zv4E4VEcxMbARGbuAfz/Ah6xf6tWb3vr6f8cRU6OsYDNAQAAAABJRU5ErkJggg==", ICONE_ESPALHAR = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADgAAAA3CAMAAABuDnn5AAABBmlDQ1BJQ0MgUHJvZmlsZQAAeJxjYGCSYAACJgEGhty8kqIgdyeFiMgoBQYkkJhcXMCAGzAyMHy7BiIZGC7r4lGHC3CmpBYnA+kPQFxSBLQcaGQKkC2SDmFXgNhJEHYPiF0UEuQMZC8AsjXSkdhJSOzykoISIPsESH1yQRGIfQfItsnNKU1GuJuBJzUvNBhIRwCxDEMxQxCDO4MTGX7ACxDhmb+IgcHiKwMD8wSEWNJMBobtrQwMErcQYipAP/C3MDBsO1+QWJQIFmIBYqa0NAaGT8sZGHgjGRiELzAwcEVj2oGICxx+VQD71Z0hHwjTGXIYUoEingx5DMkMekCWEYMBgyGDGQBMpUCRBqmilgAAAJBQTFRFeGktmWYzjXFVqogzmYhEzqss9+B+98shAAAA/v3698ob/dMk9tNM+eqw7MUm9ttt+vPS+OORx6ct2LUp470o3LgpzKss07IssJoytpks4r0o5L0mkHkzvKMu5r4n5sAoxpsz27Yieno8yqsu5cApAABysH82tJVKuKgr0rIx+u/EAABVODg4MzNmfwB/f18/VJZlwQAAADB0Uk5TEQUJDw9u//4A///+///R////MnCyj0pRFyyT8Q0qyLUO9gUYlAMNCBE0/wMJBQIIpTq+KgAAAptJREFUeNrNlmmT4iAQhtmTBBJIOJIYjXFH59zr//+7BXI1iBr9tF1ljcXw2A1Nd78oObe3rtJqv8XGtkzpqjtENqFwYSdkjzGlFDtzX5QUf2+AT/WJzdBkZoG177+ugeKEQ2pisRYXwZ1kcWxAmURxsFP4IuZQrLoYWLGr2OC0OgdrfItzTusQXMVBcgSrdZwlKwhu2ErOkEwsYKNWc4bsmxnU8B+EEPDVWYDqCYQHJCTjdNxJKC/LkmfYR4djGvBrDwIlWZEWE5mnzgqOfVLtHAgcEsulMzmCaZp7pMsJSr6okDNkRpx3E2mZ26XSJ9udAQVwOHIz6W4ms44z36VI0Ce5cDydDZDEhhwEK5/QYc6925DaT2k/ICvZcuwR3B+R8G+Um00p5p4HgouzWDfoG8x9xu2vm00ZdOBC4f4zqJH32syBBtBLeQSkGu39ZzqC/loE3KMtfgjcIvwQiB8G8X8JkhH0UrTijGTySMBjMrfaX88jITzHA/gd1BZVSN8AeZHmtrA4hyViXk4VhEoLWxnevaSFWfuwxbbcUI2E34qHndnc3pbahh3EVsch6KmumgtOx5+BJIi0P6A/MgBx6TrAR57npUeCErUdIBGMnqd7NE6WTgQ523OS1zbo/wTzKbrheh0J+xxtX21fFeGkIkMLN0183Eyy3OOGvpq86HDkTDc6PzLiTQHafh5mR3TI+cOGnA06N60kvmfMYTmPuWd9D2hHzjSR75islHVQA6ye5dMkn1XH+zpyUTqzzhFrSKCQFmW1UXEhBxJP911My73oqHQEL1Q3cfX4s2aXE0oxk78v6tVGsqhXK3X15qq0Fg6locplUtzS5Mmx0o619PCHnerj800xb5VyI2Sr2A9jTLVSvDWRTf8A9nttprtQW+4AAAAASUVORK5CYII=", ICONE_CORACAO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADgAAAA4CAMAAACfWMssAAAAkFBMVEXfnKjhW3Hk1treX3bdc4fUo6zgeYzgjJrfj53i5N7hcITVs8jcM1DjvcftucTw3OB/f3+xmqb/AADcZXnr7/H3FTr9/f0AAAD4/v7qJkf1HULmOFbiWnH0DjTlSWTx5efs/Pvnp7HolqXrxs7jRGPeWnLdd43jdYjhVm7liZjx19vbhJTZiprc//nm6efiQ1x47bUGAAAAMHRSTlNd6kuWqhxll/UV5xP7UP//AgcBfoT//wAJ/v75sP/0/yv////Yp8f5+/r/W2UKKNNEskM/AAACkUlEQVR42q2X7XqiMBCFB6IgWrvt7gKThG9FRUXv/+42QIUEwkf77PwLT15nMsRzBvA1sV4DkMA4G0FOANZr1OyBwRMHrPz5RilzRTBK+TGwwJkFH7c8apguGI0CeEyAv/3ECniP+mK5cU9wDERzq8ca9GSiDvxAtC/UnQh2vCPiAERcjaf7Cm7jICOaK+rOBl09UAE//UVcRZo+SqCocxEnyBOWMriUE6QtZUTg7uLgd3yBaEZsOegezbIG0U9O9BucaFDSgN8qtC1WlOoESqGhukssWf/SB48avKkJo3OWpoXRPAyZsnylvAkQk1z+QZ7FXh2Hc3XwKH0tDSUlChAi6ZFx8NrIqGtc21VcyFWBAC2ppW8S53nn3lJqrIWwk1uTyRu960ZZxl21jDiwe3YN5LE3FVmX4SnkrOtXuJ3kvEN3KC5AOlbpIK487A4JZDkYGx24gpz9JCMjIDU1LObALkcA0tsJL9PguzsCuvzXJFiEMmjINzWd7E2kgMoVN6bAVLnmoMgUm0gZX2QVIGArsjFxyo0iHwA93dguuG9VAuG3R1UWNiPvMFK2iUv+qSqOS9PZA1a92al/5OoW6MjY6CmkEA5/H7lz5LXH1dLhJ6Qv47RQ/9CHS99iCVbyqNHjrfxWUh72FRlqXX3kQ+eI3tvjbWifc41GkHUWENLNSJm1HjcW4JsnnVlVEhtnXOetSWtzRw0Y8uz9orW5PbbGetf7FQt1XgX/wcp9Z/nwsElk8AOXjivb11zWDUhL/JwWf3E4ktmzjs7tpBzOcmUCRzY9BIJuCGzK/cHYWZPJLeB0dNAtp0Zr50Z0ozWBZHaYx70dPPlrmGdimCcWlAu+AkR/d2uwSB6IIH+skc+Hf5mYDHFOh/HRAAAAAElFTkSuQmCC";
+  function selo() { const s = document.createElement("img"); s.src = ICONE_SELO; s.className = "selo"; s.alt = "Verificado"; return s; }
+  async function social(corpo) {
+    const token = (await sessao())?.access_token;
+    const res = await fetch(SB_URL.replace(/api$/, "social"), { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + SB_ANON }, body: JSON.stringify({ ...corpo, token }) });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.erro || res.status);
+    return d;
+  }
+  const linkDe = (id) => location.origin + location.pathname + (id.length === 11 ? "?v=" : "?p=") + encodeURIComponent(id);
+  function espalhar(id, titulo) {
+    const url = linkDe(id);
+    if (navigator.share) return navigator.share({ title: titulo, url }).catch(() => {});
+    const u = encodeURIComponent(url);
+    $("shareLinks").replaceChildren(...[["WhatsApp", "https://wa.me/?text=" + u], ["Telegram", "https://t.me/share/url?url=" + u], ["Facebook", "https://www.facebook.com/sharer/sharer.php?u=" + u], ["X", "https://twitter.com/intent/tweet?url=" + u], ["Copiar link (Instagram e outros)", ""]].map(([nome, href]) => {
+      const b = document.createElement("button"); b.className = "chip"; b.textContent = nome;
+      b.onclick = () => href ? window.open(href, "_blank", "noopener") : navigator.clipboard.writeText(url).then(() => { b.textContent = "Link copiado ✓"; });
+      return b;
+    }));
+    $("shareDlg").showModal();
+  }
+  const CORACAO = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"><path d="M12 21 3.5 12.5a5.2 5.2 0 0 1 7.4-7.3L12 6.3l1.1-1.1a5.2 5.2 0 0 1 7.4 7.3Z"/></svg>';
+  function barra(id, titulo) {
+    const el = document.createElement("div"); el.className = "social";
+    const botao = (rotulo) => { const b = document.createElement("button"); b.setAttribute("aria-label", rotulo); const i = document.createElement("span"), n = document.createElement("small"); b.append(i, n); el.append(b); return b; };
+    const pulso = botao("Pulso"), gelo = botao("Gelo"), eco = botao("Ecos"), share = botao("Espalhar");
+    let dados = { meu: 0, ecos: [] };
+    const pintar = () => {
+      if (dados.meu === 1) { const h = document.createElement("img"); h.src = ICONE_CORACAO; h.alt = ""; pulso.firstChild.replaceChildren(h); }
+      else pulso.firstChild.innerHTML = CORACAO;
+      gelo.firstChild.innerHTML = CORACAO.replace("</svg>", '<path d="m12 6-2 5 4 3-2 5"/></svg>').replace('fill="none"', dados.meu === -1 ? 'fill="#2b8cff"' : 'fill="none"');
+      pulso.lastChild.textContent = dados.pulsos ?? ""; gelo.lastChild.textContent = dados.gelos ?? "";
+      eco.firstChild.textContent = "💭"; eco.lastChild.textContent = "Ecos";
+    };
+    const pedir = async (corpo) => { dados = await social({ video: id, ...corpo }); pintar(); };
+    const reagir = (v) => pedir({ a: "reagir", valor: dados.meu === v ? 0 : v }).catch((e) => alert(e.message));
+    pulso.onclick = () => reagir(1);
+    gelo.onclick = () => reagir(-1);
+    const listar = () => $("ecosLista").replaceChildren(...dados.ecos.map((c) => { const p = document.createElement("p"), b = document.createElement("b"); b.textContent = c.nome + " "; p.append(b, c.texto); return p; }));
+    eco.onclick = async () => {
+      $("ecoMsg").textContent = ""; $("ecosLista").textContent = "Carregando..."; $("ecosDlg").showModal();
+      $("ecoForm").onsubmit = (e) => { e.preventDefault(); pedir({ a: "comentar", texto: $("ecoTexto").value }).then(() => { $("ecoTexto").value = ""; listar(); }).catch((x) => { $("ecoMsg").textContent = x.message; }); };
+      await pedir({ a: "info" }).catch((x) => { $("ecoMsg").textContent = x.message; });
+      listar();
+    };
+    share.firstChild.innerHTML = `<img src="${ICONE_ESPALHAR}" alt="">`; share.lastChild.textContent = "Espalhar";
+    share.onclick = () => espalhar(id, titulo);
+    pintar();
+    new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { o.disconnect(); pedir({ a: "info" }).catch(() => {}); } }).observe(el);
+    return el;
+  }
+
+  function abrirPost(p) {
+    $("pVideo").src = p.url; $("pTitulo").textContent = p.titulo; $("pDesc").textContent = p.descricao;
+    $("pInfo").textContent = p.autor_nome + " · " + new Date(p.criado).toLocaleDateString("pt-BR");
+    $("pTags").replaceChildren(...p.hashtags.map((t) => { const b = document.createElement("button"); b.className = "chip"; b.textContent = "#" + t; b.onclick = () => { $("postDlg").close(); $("tagBusca").value = t; comunidade(); }; return b; }));
+    $("pSocial").replaceChildren(barra(p.id, p.titulo));
+    $("pAcao").textContent = p.meu ? "Apagar meu vídeo" : "Denunciar";
+    $("pAcao").onclick = async () => {
+      if (!confirm(p.meu ? "Apagar este vídeo?" : "Denunciar este vídeo?")) return;
+      try { await social({ a: p.meu ? "apagar" : "denunciar", id: p.id }); $("postDlg").close(); comunidade(); } catch (e) { alert(e.message); }
+    };
+    $("postDlg").showModal();
+  }
+  async function comunidade() {
+    const grid = $("gridCom"); grid.textContent = "Carregando...";
+    try {
+      const { posts } = await social({ a: "feed", tag: $("tagBusca").value.trim() });
+      grid.replaceChildren(...posts.map((p) => {
+        const card = document.createElement("div"); card.className = "card";
+        const v = document.createElement("video"); v.src = p.url + "#t=1"; v.preload = "metadata"; v.muted = true; v.style.cssText = "width:100%;aspect-ratio:16/9;background:#000";
+        const h = document.createElement("h3"); h.textContent = p.titulo;
+        const m = document.createElement("div"); m.className = "meta"; m.textContent = p.autor_nome + (p.tipo === "short" ? " · Short" : "") + (p.visibilidade === "publico" ? "" : p.visibilidade === "privado" ? " · Privado" : " · Só link");
+        card.append(v, h, m); card.onclick = () => abrirPost(p);
+        return card;
+      }));
+      if (!posts.length) grid.textContent = "Nenhum lançamento ainda.";
+    } catch (e) { grid.textContent = "Erro: " + e.message; }
+  }
+  $("postDlg").addEventListener("close", () => $("pVideo").pause());
+  $("tagBusca").addEventListener("change", comunidade);
+  $("lancarBtn").addEventListener("click", async () => { if (!(await sessao())) return alert("Entre com Discord na engrenagem para lançar vídeos."); $("lancarDlg").showModal(); });
+  $("lancarForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const file = $("lArq").files[0], botao = e.target.querySelector("button");
+    if (!file || file.size > 52428800) { $("lMsg").textContent = "Escolha um vídeo de até 50 MB."; return; }
+    botao.disabled = true; $("lMsg").textContent = "Enviando...";
+    try {
+      const d = await social({ a: "preparar", titulo: $("lTitulo").value, descricao: $("lDesc").value, hashtags: $("lTags").value, tipo: $("lTipo").value, visibilidade: $("lVis").value, mime: file.type, tamanho: file.size });
+      const { error } = await sb.storage.from("posts").uploadToSignedUrl(d.caminho, d.uploadToken, file, { contentType: file.type });
+      if (error) throw error;
+      await social({ a: "publicado", id: d.id });
+      e.target.reset(); $("lMsg").textContent = "Lançado ✓ Link: " + linkDe(d.id); comunidade();
+    } catch (x) { $("lMsg").textContent = "Erro: " + x.message; }
+    botao.disabled = false;
+  });
+  document.querySelector('[data-view="comunidade"]').addEventListener("click", comunidade);
+  document.querySelector('[data-view="assistidos"]').addEventListener("click", () => {
+    const vistos = historico.filter((v) => assistidos[v.id]);
+    $("gridVistos").replaceChildren(...vistos.map(criarCard));
+    if (!vistos.length) $("gridVistos").textContent = "Nada assistido ainda.";
+  });
+  const postDoLink = new URLSearchParams(location.search).get("p");
+  if (postDoLink) social({ a: "post", id: postDoLink }).then((d) => abrirPost(d.posts[0])).catch((e) => alert(e.message));
+
+  // ---------- Vídeo de fundo ----------
+  const hero = $("hero"), heroVideo = $("heroVideo"), somBtn = $("somBtn");
+  heroVideo.addEventListener("error", () => hero.classList.add("sem-video"));
+  heroVideo.play().catch(() => {});
+  somBtn.addEventListener("click", () => {
+    heroVideo.muted = !heroVideo.muted;
+    somBtn.textContent = heroVideo.muted ? "Ativar som" : "Desativar som";
+  });
+
+  // ---------- Shorts ----------
+  let shortsCarregados = false;
+  let observer = null;
+
+  let shortsProxima = "", shortsQ = "", shortsOcupado = false;
+  async function maisShorts() {
+    if (shortsOcupado) return;
+    shortsOcupado = true;
+    const q = shortsQ;
+    try {
+      const params = { part: "snippet", type: "video", videoDuration: "short", maxResults: "50", q };
+      if (shortsProxima) params.pageToken = shortsProxima;
+      const d = await servidor({ a: "yt", endpoint: "search", params });
+      if (q === shortsQ) {
+        shortsProxima = d.nextPageToken || "";
+        const feed = $("shortsFeed");
+        feed.querySelector(".empty")?.remove();
+        feed.append(...(d.items || []).map(normalizar).filter((v) => v.id).map(criarShort));
+        if (!feed.children.length) feed.innerHTML = '<p class="empty">Nenhum short encontrado.</p>';
+        observarShorts();
+      }
+    } catch (err) {
+      shortsCarregados = false;
+      const p = document.createElement("p"); p.className = "empty"; p.textContent = "Erro: " + err.message; $("shortsFeed").append(p);
+    }
+    shortsOcupado = false;
+  }
+
+  function carregarShorts() {
+    if (shortsCarregados) return;
+    shortsCarregados = true;
+    shortsProxima = "";
+    shortsQ = "#shorts " + (buscas[0] || termosInteresse().join(" "));
+    $("shortsFeed").innerHTML = '<p class="empty">Carregando shorts...</p>';
+    maisShorts();
+  }
+  $("shortsFeed").addEventListener("scroll", (e) => {
+    const f = e.target;
+    if (shortsProxima && f.scrollTop + f.clientHeight * 4 > f.scrollHeight) maisShorts();
+  }, { passive: true });
+
+  function criarShort(v) {
+    const el = document.createElement("div");
+    el.className = "short";
+    el.dataset.id = v.id;
+
+    const frame = document.createElement("div");
+    frame.className = "short-frame";
+
+    const info = document.createElement("div");
+    info.className = "short-info";
+    const h = document.createElement("strong");
+    h.textContent = v.title;
+    const c = document.createElement("span");
+    c.textContent = v.channel;
+    info.append(h, c);
+    if (v.channelId) info.append(botaoInscrever(v.channelId, v.channel));
+
+    frame.appendChild(info);
+    const seta = document.createElement("button");
+    seta.className = "seta"; seta.textContent = "↓"; seta.setAttribute("aria-label", "Próximo short");
+    seta.addEventListener("click", () => el.nextElementSibling?.scrollIntoView({ behavior: "smooth" }));
+    frame.appendChild(seta);
+    frame.appendChild(barra(v.id, v.title));
+    el.appendChild(frame);
+    return el;
+  }
+
+  // Só carrega o short que está na tela; sem barra de progresso e sem botão de tela cheia
+  function observarShorts() {
+    if (observer) observer.disconnect();
+    observer = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        const frame = en.target.querySelector(".short-frame");
+        let ifr = frame.querySelector("iframe");
+        if (en.isIntersecting && en.intersectionRatio >= 0.6) {
+          if (!ifr) {
+            ifr = document.createElement("iframe");
+            ifr.allow = "autoplay; encrypted-media; picture-in-picture";
+            ifr.src = `https://www.youtube.com/embed/${encodeURIComponent(en.target.dataset.id)}`
+              + "?playsinline=1&rel=0&modestbranding=1&autoplay=1&controls=0&fs=0&iv_load_policy=3&vq=hd1080";
+            frame.prepend(ifr);
+          }
+        } else if (ifr) {
+          ifr.remove();
+        }
+      });
+    }, { root: $("shortsFeed"), threshold: [0, 0.6] });
+    document.querySelectorAll(".short").forEach((el) => observer.observe(el));
+  }
+
+  // ---------- Player próprio (controles nossos, vídeo pelo player oficial do YouTube) ----------
+  const modal = $("playerModal");
+  let ytPlayer = null, playerPronto = false, idPendente = null, timer = null;
+
+  // Carrega a API do YouTube logo no início, para o player estar pronto antes do clique
+  const tag = document.createElement("script");
+  tag.src = "https://www.youtube.com/iframe_api";
+  document.head.appendChild(tag);
+
+  function onYouTubeIframeAPIReady() {
+    if (idPendente) criarOuTrocar(idPendente);
+  }
+
+  let donoDe = "";
+  async function mostrarDono(v) {
+    const a = $("pmDono"); a.hidden = true; donoDe = v.id;
+    try {
+      let canalId = v.channelId;
+      if (!canalId) canalId = (await api("videos", { part: "snippet", id: v.id }))[0]?.snippet.channelId;
+      if (!canalId) return;
+      const s = (await api("channels", { part: "snippet", id: canalId }))[0]?.snippet;
+      if (!s || donoDe !== v.id) return;
+      a.href = "canal.html?id=" + encodeURIComponent(canalId);
+      a.querySelector("img").src = s.thumbnails.default.url;
+      a.querySelector("span").textContent = s.title;
+      a.hidden = false;
+    } catch {}
+  }
+
+  function abrirPlayer(v) {
+    mostrarDono(v);
+    $("pmTitulo").textContent = v.title || "";
+    modal.classList.add("aberto");
+    document.body.style.overflow = "hidden";
+    registrarHistorico(v);
+    idPendente = v.id;
+    if (window.YT && YT.Player) criarOuTrocar(v.id);
+    iniciarTimer();
+    $("pmSocial").replaceChildren(barra(v.id, v.title));
+  }
+
+  function registrarHistorico(v) {
+    historico = [{ id: v.id, title: v.title, channel: v.channel }, ...historico.filter((x) => x.id !== v.id)].slice(0, 50);
+    store.set("historico", historico);
+  }
+
+  // Pede a melhor qualidade disponível (o YouTube pode ignorar o pedido)
+  function pedirQualidade() {
+    try { ytPlayer.setPlaybackQuality("hd1080"); } catch {}
+  }
+
+  function criarOuTrocar(videoId) {
+    if (ytPlayer && playerPronto) {
+      ytPlayer.loadVideoById(videoId);
+      pedirQualidade();
+      return;
+    }
+    if (ytPlayer) return; // ainda carregando: onReady toca o vídeo pendente
+    ytPlayer = new YT.Player("ytPlayer", {
+      videoId,
+      playerVars: { controls: 0, rel: 0, modestbranding: 1, playsinline: 1, autoplay: 1 },
+      events: {
+        onReady: () => {
+          playerPronto = true;
+          if (idPendente) ytPlayer.loadVideoById(idPendente);
+          ytPlayer.setVolume(Number($("vol").value));
+          pedirQualidade();
+        },
+        // 100 = removido; 101 e 150 = o dono não deixa tocar fora do YouTube
+        onError: (e) => {
+          if (![100, 101, 150].includes(e.data)) return;
+          const id = idPendente;
+          gravar("bloqueados", [id, ...(ler("bloqueados") || [])].slice(0, 300));
+          document.querySelectorAll('.progresso[data-vid="' + id + '"]').forEach((el) => el.closest(".card")?.remove());
+          fecharPlayer();
+          alert("O dono deste vídeo não deixa ele tocar em outros sites. Tirei ele da sua lista, escolha outro.");
+        },
+        onStateChange: (e) => {
+          $("playBtn").textContent = e.data === YT.PlayerState.PLAYING ? "❚❚" : "▶";
+        }
+      }
+    });
+  }
+
+  function fecharPlayer() {
+    salvar();
+    sairTelaCheia();
+    modal.classList.remove("aberto");
+    document.body.style.overflow = "";
+    if (playerPronto) ytPlayer.stopVideo();
+    pararTimer();
+  }
+
+  $("fecharBtn").addEventListener("click", fecharPlayer);
+  document.addEventListener("keydown", (e) => {
+    if (!modal.classList.contains("aberto")) return;
+    if (e.key === "Escape" && !document.fullscreenElement) fecharPlayer();
+    if (e.key === " ") { e.preventDefault(); alternar(); }
+  });
+
+  function alternar() {
+    if (!playerPronto) return;
+    ytPlayer.getPlayerState() === YT.PlayerState.PLAYING ? ytPlayer.pauseVideo() : ytPlayer.playVideo();
+  }
+  $("playBtn").addEventListener("click", alternar);
+  $("clickLayer").addEventListener("click", alternar);
+
+  $("seek").addEventListener("input", (e) => {
+    if (playerPronto) ytPlayer.seekTo(Number(e.target.value), true);
+  });
+
+  $("vol").addEventListener("input", (e) => {
+    if (!playerPronto) return;
+    ytPlayer.setVolume(Number(e.target.value));
+    if (Number(e.target.value) > 0) ytPlayer.unMute();
+    atualizarMudo();
+  });
+
+  $("muteBtn").addEventListener("click", () => {
+    if (!playerPronto) return;
+    ytPlayer.isMuted() ? ytPlayer.unMute() : ytPlayer.mute();
+    atualizarMudo();
+  });
+
+  function atualizarMudo() {
+    $("muteBtn").textContent = playerPronto && ytPlayer.isMuted() ? "🔇" : "🔊";
+  }
+
+  // ---------- Tela cheia total, com a barra que some sozinha ----------
+  let ocultarTimer = null;
+
+  async function entrarTelaCheia() {
+    try {
+      await modal.requestFullscreen();
+      await screen.orientation?.lock?.("landscape");
+    } catch (err) { /* sem suporte ou sem gesto do usuário: segue normal */ }
+  }
+
+  async function sairTelaCheia() {
+    try { if (document.fullscreenElement) await document.exitFullscreen(); } catch {}
+  }
+
+  // Mostra a barra e, em tela cheia, agenda para escondê-la depois de 2,5 s
+  function mostrarControles() {
+    modal.classList.remove("ocultar-controles");
+    clearTimeout(ocultarTimer);
+    if (document.fullscreenElement) {
+      ocultarTimer = setTimeout(() => modal.classList.add("ocultar-controles"), 2500);
+    }
+  }
+
+  modal.addEventListener("mousemove", mostrarControles);
+  modal.addEventListener("touchstart", mostrarControles, { passive: true });
+  $("clickLayer").addEventListener("click", mostrarControles);
+
+  $("fullBtn").addEventListener("click", () => {
+    if (document.fullscreenElement) sairTelaCheia();
+    else entrarTelaCheia();
+  });
+
+  document.addEventListener("fullscreenchange", () => {
+    if (document.fullscreenElement) {
+      mostrarControles();
+    } else {
+      // Saiu da tela cheia: a barra volta a ficar sempre visível
+      clearTimeout(ocultarTimer);
+      modal.classList.remove("ocultar-controles");
+      try { screen.orientation?.unlock?.(); } catch {}
+    }
+  });
+
+  // Atualiza a barra a cada 250 ms para ela acompanhar o vídeo sem atraso visível
+  function iniciarTimer() {
+    pararTimer();
+    timer = setInterval(() => {
+      if (!playerPronto) return;
+      const atual = ytPlayer.getCurrentTime() || 0;
+      const total = ytPlayer.getDuration() || 0;
+      const seek = $("seek");
+      seek.max = total;
+      if (document.activeElement !== seek) seek.value = atual;
+      $("tempo").textContent = `${formatar(atual)} / ${formatar(total)}`;
+      atualizarMudo();
+    }, 250);
+  }
+
+  function pararTimer() { clearInterval(timer); timer = null; }
+
+  function formatar(seg) {
+    seg = Math.floor(seg);
+    const h = Math.floor(seg / 3600);
+    const m = Math.floor((seg % 3600) / 60);
+    const s = String(seg % 60).padStart(2, "0");
+    return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+  }
+
+  // ---------- Início ----------
+  // Se a página foi aberta a partir de um vídeo do canal (index.html?v=ID), toca esse vídeo
+  const parametros = new URLSearchParams(location.search);
+  pronto.then(() => { historico = store.get("historico", []); buscas = store.get("buscas", []); carregarInicio(); });
+
+  // ---------- Aurums e patentes (saldo e preços ficam no banco) ----------
+  const ICONE_AURUM = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADgAAAAvCAMAAACBi/kPAAAAkFBMVEUYVy6emyD30C4cKh5OTk5kZWRnpTKQkJDj3E1TtkbYphaZzEwsmkRhXiVsbW6mpqfT1dQMc0AgjDxvw0mMaxWuskqwxjhBOCh8gH5+gICEhoS/v8XQfxHDvsgAAAA4tUoIlUMWFhf9lQQCaDUEdjopqkoEh0L751Eao0f6vA4mJicVJhv+/v41Njb7wxcMhT24VT4cAAAAMHRSTlP////+3aL/VP///////HAzIP3//////+17c4Uo/zMA///////////////+/wjz//8h/aFJAAAEAklEQVR42pWW66KaOhCFE0AQFC/sS6/nmJgQEFDe/+26ZhJAbbvb5sd2i/kyK5NZQ8T/H44hS5LVfvjv8NMv4kPusLpq3V2Ta7I7/BU4+I990ulY9BqjS1aHP4LDLlllA2QinKhPWxELwej+Y/Cw6rS+rnb46MFh4E8ldBzfR/0ZzJJYx5DXxXH5tn7JT2FUZRx31znqMzisWB/kaV2um6ZZbwKab95KLAl0+AX4jfWxvFI2xEVRIVN+UK2bAqj2UcWTTMR54xgva4Jul8stiihqbY283W5F2TM6iGeZ5XrN8l7eA+TDSmusjKJmk2/pfK67O5BP7a1hgS+Imb4HCCsUhTmO+ErPT4Qm4lEmfsPEIp3yQRBGcS5Ga4ooPK/FAnJxiY3fVNpOZ5DK4nK7nM/nAlLTwG1tPIMHklnRxAjycqdmNE+LM4HGuto/GY1dImadFtsgbx2lSgEN81xKoLTO+ipCaLeAu7hXS4y0rhUNzKxH8+pBY2qWCe5OKkDHE3kohKspqqJ5kkFjnCKZZnTGPIEz2rLSulXqiPVnqU6NFM6Y4x3Y9Vsfw2/EK61bzA5SAThlibuXijPsx3n+dlQcjlCsnwaptq6d5yapw2c6Q3+0NN9aTgwJpj0FcIR8bM9z3Up443pH0GHktbKq9aJbNWLe61nKsxxZqjk6A8fFyV544/ozJEugTqtZ6Ulh/VSiMFLkhbRYg0Lt0AlEduTGwmPTUKlGMiXGb9iYyhu53iLRWIa6zwpWFsmdTDYCeSlXAbUmX889oG5HQ0beUQsQx5CWU1pwgZPYnBJcoV7ryttsQk/QGWe+5wgt+PDgUjZtE4VZNRKUz44M7cP2eheaVUKgUtxgGp4SdI2jyv0T3wg2eY4C7OM7kE5MFn6Dk4dx8tUpfy9ugELTuklj7QNI2adKLi4XmU9eNSOlOt3QnqMbr4l6NX33KLVmC5yDTDLB5LJ8U3D3uHC9Ct19WUCkvfJgys5nry49AG2Bug7XKyJmAfykRYs6mUBY0XvVqcWfJ98+pHFGz2BJUttJKiqNDQCpi8kgQQZriQWkysGMELFFhq0jE0z12nKmZGgfdyC9BHsxzlJR2PCgs6OaUCxz5J9LKtQkvOnEkFFH7cti2qPyXnWhB9B3F0AUapINy2uO0fgVqMREx5zgsuBSH52X+v0T3sr7hxfrMKE4DlgAOYi1aSdTknSAr7H30+OLNaCUppY9rulfj0I6pIK7fh1+cQcIexWjsuRxrELbpCO2aBdlSdv7za1jQgW9OZMFRXOFhD7Z//664lFeG1cWQiEA2Qpt5qN7DqEhdYeM0F4cjyxh+NPNathPJ0WrEEptJvvHuxwJiO9P729BRp9vcX78AIjIHcdMKemxAAAAAElFTkSuQmCC";
+  const CORES = { bronze: ["#f0c090", "#7a4318"], prata: ["#ffffff", "#7d838c"], ouro: ["#fff09a", "#c98200"], diamante: ["#d2fbff", "#0f7ad1"],
+    ametista: ["#e8bdff", "#5a10c0"], arcoiris: ["#ff3bd4", "#21c7ff", "#4be04b", "#ffd21f"], rubi: ["#ffa0a0", "#9c0020"],
+    esmeralda: ["#b0ffd0", "#027a40"], obsidiana: ["#a79dd0", "#0e0b18"], fenix: ["#fff27a", "#ff6a00", "#c4001a"],
+    dragao: ["#7dffea", "#0a8f6a", "#2a0a4a"], imperador: ["#fffbe0", "#ffc400", "#b3003c"] };
+  // cada degrau ganha mais detalhes: estrelas, asas, chifres e coroa
+  function coroa(id) {
+    const c = CORES[id], el = document.createElement("span");
+    if (!c) return el;
+    const n = Object.keys(CORES).indexOf(id), f = `url(#g-${id})`;
+    const asa = (d) => `<path d="${d}" fill="${f}" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>`;
+    let s = `<defs><linearGradient id="g-${id}" x2="1" y2="1">${c.map((x, k) => `<stop offset="${k / (c.length - 1)}" stop-color="${x}"/>`).join("")}</linearGradient></defs>`;
+    if (n >= 3) s += asa("M18 22 1 12l5 11-4 1 7 7-3 2 13 6Z") + asa("M46 22l17-10-5 11 4 1-7 7 3 2-13 6Z");
+    if (n >= 6) s += asa("M20 16 10 2l16 9Z") + asa("M44 16 54 2l-16 9Z");
+    s += asa("M32 9 49 17v17q-3 13-17 21-14-8-17-21V17Z") + `<path d="M32 16 43 21v12q-2 8-11 14-9-6-11-14V21Z" fill="#000" opacity=".35"/><path d="m32 22 7 10-7 11-7-11Z" fill="${f}" stroke="#fff"/>`;
+    if (n >= 8) s += asa("M22 11 20 0l7 5 5-5 5 5 7-5-2 11Z");
+    for (let k = 0; k < (n % 3) + 1; k++) s += `<circle cx="${32 + (k - (n % 3) / 2) * 9}" cy="59" r="3" fill="#ffd94a"/>`;
+    el.innerHTML = `<svg class="coroa" style="--brilho:${c[1]}" viewBox="0 -2 64 66" aria-label="${id}">${s}</svg>`;
+    return el;
+  }
+  async function moedas(corpo) {
+    const token = (await sessao())?.access_token;
+    if (!token) return;
+    try {
+      const res = await fetch(SB_URL.replace(/api$/, "moedas"), { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + SB_ANON }, body: JSON.stringify({ ...corpo, token }) });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.erro || res.status);
+      pintarMoedas(d);
+    } catch (e) { $("resumo").textContent = e.message; }
+  }
+  function pintarMoedas(d) {
+    $("saldo").textContent = d.saldo;
+    $("minhaCoroa").replaceChildren(coroa(d.ativa));
+    $("resumo").textContent = `Saldo: ${d.saldo} Aurums. Vídeos completos hoje: ${d.hoje}. Cada um vale 10, com bônus no 5º, 10º e 20º do dia.`;
+    $("loja").replaceChildren(...d.loja.map((p) => {
+      const linha = document.createElement("div"); linha.className = "item";
+      const nome = document.createElement("span"); nome.textContent = p.nome;
+      const b = document.createElement("button"); b.className = "btn";
+      const tem = d.minhas.includes(p.id);
+      b.textContent = d.ativa === p.id ? "Em uso" : tem ? "Usar" : p.preco + " Aurums";
+      b.addEventListener("click", () => moedas({ a: "comprar", item: p.id }));
+      const moeda = document.createElement("img"); moeda.src = ICONE_AURUM; moeda.alt = "";
+      linha.append(coroa(p.id), nome, moeda, b);
+      return linha;
+    }));
+  }
+  const abrirCfg = () => { $("cfg").showModal(); moedas({ a: "ver" }); };
+  $("cfgBtn").addEventListener("click", abrirCfg);
+  $("saldoBtn").addEventListener("click", abrirCfg);
+  moedas({ a: "ver" });
+
+  // marca quanto de cada vídeo foi assistido
+  let ultimoEnvio = 0;
+  setInterval(() => {
+    if (!modal.classList.contains("aberto") || !playerPronto) return;
+    const dados = ytPlayer.getVideoData(), dur = ytPlayer.getDuration();
+    if (!dados.video_id || dados.isLive || !dur) return;
+    const id = dados.video_id, antes = assistidos[id] || 0;
+    let p = ytPlayer.getCurrentTime() / dur;
+    if (p >= 0.9) p = 1;
+    if (p <= antes) return;
+    assistidos[id] = p;
+    gravar("assistidos", assistidos);
+    repintar();
+    if (p === 1) moedas({ a: "ganhar", video: id });
+    if (p === 1 || Date.now() - ultimoEnvio > 30000) { ultimoEnvio = Date.now(); salvar(); }
+  }, 2000);
+  if (/^[\w-]{11}$/.test(parametros.get("v") || "")) {
+    abrirPlayer({ id: parametros.get("v"), title: (parametros.get("t") || "").slice(0, 150) });
+  }
+</script>
+</body>
+</html>
