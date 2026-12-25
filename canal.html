@@ -1,1 +1,7 @@
-
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>AurumPlay</title>
+<script>
+// A página do canal agora abre dentro do próprio site. Este arquivo só redireciona links antigos.
+var id=new URLSearchParams(location.search).get("id");
+location.replace("/" + (id ? ("?canal=" + encodeURIComponent(id)) : ""));
+</script>
+</html>
