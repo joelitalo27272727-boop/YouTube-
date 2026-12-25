@@ -1,1 +1,411 @@
 
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Canal · AurumPlay</title>
+
+<style>
+:root {
+  --bg:#0b0b0d;
+  --surface:#161618;
+  --text:#f2f2f2;
+  --muted:#9a9aa2;
+  --accent:#ff3b3b;
+}
+
+* { box-sizing:border-box; }
+
+body {
+  margin:0;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+}
+
+header {
+  position:sticky;
+  top:0;
+  z-index:5;
+  padding:12px 20px;
+  background:rgba(11,11,13,.94);
+  border-bottom:1px solid #1f1f23;
+}
+
+.logo {
+  color:var(--text);
+  text-decoration:none;
+  font-size:20px;
+  font-weight:700;
+}
+
+.logo span { color:var(--accent); }
+
+.banner {
+  height:200px;
+  background:linear-gradient(135deg,#1d1d2b,#0b0b0d);
+}
+
+.perfil {
+  display:flex;
+  gap:22px;
+  align-items:flex-end;
+  flex-wrap:wrap;
+  padding:0 24px;
+  margin-top:-56px;
+}
+
+.avatar {
+  width:120px;
+  height:120px;
+  border-radius:50%;
+  border:4px solid var(--bg);
+  background:#222;
+  object-fit:cover;
+}
+
+.info {
+  padding-bottom:6px;
+  max-width:760px;
+}
+
+.info h1 {
+  margin:0 0 6px;
+  font-size:28px;
+}
+
+.stats {
+  color:var(--muted);
+  font-size:15px;
+  margin:0 0 12px;
+}
+
+.aviso {
+  font-size:13px;
+  color:#d8b47a;
+  background:#1d1a14;
+  border:1px solid #3a3122;
+  padding:8px 12px;
+  border-radius:8px;
+  line-height:1.4;
+}
+
+h2 {
+  font-size:20px;
+  padding:28px 24px 0;
+  margin:0;
+}
+
+#msg {
+  padding:12px 24px;
+  color:var(--muted);
+  min-height:20px;
+}
+
+.grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(260px,1fr));
+  gap:18px;
+  padding:8px 24px 30px;
+}
+
+.card {
+  display:block;
+  color:inherit;
+  text-decoration:none;
+  background:var(--surface);
+  border-radius:10px;
+  overflow:hidden;
+  transition:transform .15s;
+}
+
+.card:hover {
+  transform:translateY(-3px);
+}
+
+.card img {
+  width:100%;
+  aspect-ratio:16/9;
+  object-fit:cover;
+  display:block;
+  background:#000;
+}
+
+.card h3 {
+  font-size:15px;
+  margin:10px 12px 4px;
+  line-height:1.3;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+}
+
+.meta {
+  font-size:13px;
+  color:var(--muted);
+  margin:0 12px 12px;
+  line-height:1.5;
+}
+
+.mais {
+  text-align:center;
+  padding-bottom:40px;
+}
+
+.mais button {
+  padding:10px 22px;
+  border:none;
+  border-radius:6px;
+  background:var(--text);
+  color:#000;
+  font-weight:600;
+  cursor:pointer;
+}
+
+.mais button[hidden] {
+  display:none;
+}
+
+@media(max-width:640px) {
+  .banner { height:140px; }
+  .perfil { padding:0 16px; }
+  .info h1 { font-size:22px; }
+  .grid { padding:8px 16px 30px; }
+}
+  .inscrever { display:block; margin:0 12px 12px; padding:7px 14px; border:0; border-radius:18px; background:var(--accent); color:#fff; font-weight:600; cursor:pointer; pointer-events:auto; }
+  .inscrever.sim { background:#333; }
+.abas{display:flex;gap:8px;overflow-x:auto;padding:20px 24px 8px}
+.abas button{white-space:nowrap;border:1px solid #333;background:var(--surface);color:var(--text);padding:8px 14px;border-radius:18px;cursor:pointer}
+.abas button.ativa{background:var(--accent);border-color:var(--accent)}
+.inscrever{margin:0}
+  .discord { background:#5865f2; color:#fff; border:0; border-radius:18px; padding:8px 14px; font-weight:600; cursor:pointer; margin-left:12px; }
+  .progresso { background:#444; height:4px; margin-bottom:22px; }
+  .progresso[hidden] { display:none; }
+  .progresso i { display:block; height:4px; background:#ff0000; }
+  .progresso small { display:block; padding:2px 12px 0; color:#ff8080; font-size:12px; white-space:nowrap; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+</head>
+
+<body>
+<header><a class="logo" href="index.html">Aurum<span>Play</span></a></header>
+<div class="banner" id="banner"></div>
+<section class="perfil">
+  <img class="avatar" id="avatar" alt="Foto do canal">
+  <div class="info"><h1 id="nome">Carregando canal...</h1><p class="stats" id="stats"></p></div>
+</section>
+<nav class="abas" id="abas"></nav>
+<div id="msg"></div>
+<div class="grid" id="grid"></div>
+<div class="mais"><button id="maisBtn" hidden>Cavar mais fundo</button></div>
+<script>
+// ---------- Supabase (a chave abaixo é a pública "anon"; a do YouTube fica no banco) ----------
+  const SB_URL = "https://cdxjtdixdkfefgxvbkeo.supabase.co/functions/v1/api";
+  const SB_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNkeGp0ZGl4ZGtmZWZneHZia2VvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxMzc5MzYsImV4cCI6MjExMzcxMzkzNn0.ejbT0GTuvPVPJ5uB5cb84ehP4JesgbQJc85b2zyY7QM";
+  async function servidor(corpo) {
+    const res = await fetch(SB_URL, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + SB_ANON }, body: JSON.stringify(corpo) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.erro || data.message || res.status);
+    return data;
+  }
+  function ler(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }
+  function gravar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  let device = ler("device");
+  if (!device) { device = crypto.randomUUID(); gravar("device", device); }
+  let inscricoes = ler("inscricoes") || [];
+  // ---------- Login com Discord, sincronização e vídeos assistidos ----------
+  const sb = window.supabase?.createClient("https://cdxjtdixdkfefgxvbkeo.supabase.co", SB_ANON);
+  let assistidos = ler("assistidos") || {};
+  const sessao = async () => (await sb?.auth.getSession())?.data.session;
+  const CHAVES = ["historico", "buscas", "inscricoes"];
+
+  async function sincronizar() {
+    const s = await sessao();
+    const d = await servidor({ a: "load", device, token: s?.access_token });
+    // se este aparelho já é desta conta, vale o que está salvo nela; senão, junta tudo
+    const daConta = s && ler("dono") === s.user.id;
+    for (const k of CHAVES) {
+      if (!d[k]) continue;
+      const lista = daConta ? d[k] : [...(ler(k) || []), ...d[k]];
+      gravar(k, [...new Map(lista.map((x) => [x.id || x, x])).values()].slice(0, 100));
+    }
+    assistidos = ler("assistidos") || {};
+    for (const [id, p] of Object.entries(d.assistidos || {})) assistidos[id] = Math.max(p, assistidos[id] || 0);
+    gravar("assistidos", assistidos);
+    if (s) gravar("dono", s.user.id);
+    inscricoes = ler("inscricoes") || [];
+    repintar();
+    return true;
+  }
+  const pronto = new Promise((ok) => addEventListener("DOMContentLoaded", () => sincronizar().then(ok, () => ok(false))));
+
+  async function salvar() {
+    if (!(await pronto)) return; // nunca grava por cima sem ter carregado antes
+    const corpo = { a: "save", device, assistidos, token: (await sessao())?.access_token };
+    for (const k of CHAVES) corpo[k] = ler(k) || [];
+    servidor(corpo).catch(() => {});
+  }
+  pronto.then((ok) => { if (ok) salvar(); });
+
+  function progresso(id) {
+    const el = document.createElement("div");
+    el.className = "progresso"; el.dataset.vid = id;
+    el.append(document.createElement("i"), document.createElement("small"));
+    pintarProgresso(el);
+    return el;
+  }
+  function pintarProgresso(el) {
+    const p = assistidos[el.dataset.vid] || 0;
+    el.hidden = !p;
+    el.firstChild.style.width = p * 100 + "%";
+    el.lastChild.textContent = p >= 1 ? "✓ Você assistiu esse vídeo completo" : "";
+  }
+  function repintar() {
+    document.querySelectorAll(".progresso").forEach(pintarProgresso);
+    document.querySelectorAll(".inscrever").forEach((b) => b.pintar());
+  }
+  addEventListener("pageshow", () => { assistidos = ler("assistidos") || {}; inscricoes = ler("inscricoes") || []; repintar(); });
+
+  addEventListener("DOMContentLoaded", async () => {
+    const b = document.createElement("button");
+    b.className = "discord";
+    const s = await sessao();
+    b.textContent = s ? "Sair (" + (s.user.user_metadata.full_name || s.user.user_metadata.name || "conta") + ")" : "Entrar com Discord";
+    b.addEventListener("click", async () => {
+      if (!sb) return alert("O login não carregou. Atualize a página.");
+      if (!s) {
+        const { error } = await sb.auth.signInWithOAuth({ provider: "discord", options: { redirectTo: location.origin + location.pathname + location.search } });
+        if (error) alert(error.message);
+        return;
+      }
+      await sb.auth.signOut();
+      [...CHAVES, "assistidos", "dono", "device"].forEach((k) => { try { localStorage.removeItem(k); } catch {} });
+      location.reload();
+    });
+    document.querySelector("header").append(b);
+  });
+
+
+  // ---------- Conta do YouTube ----------
+  let ytToken = null, ytCliente = null, ytDepois = null;
+  servidor({ a: "config" }).then(({ clientId }) => {
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client";
+    s.onload = () => { ytCliente = google.accounts.oauth2.initTokenClient({ client_id: clientId,
+      scope: "https://www.googleapis.com/auth/youtube.force-ssl",
+      callback: (r) => { if (r.access_token) { ytToken = r.access_token; if (ytDepois) ytDepois(); } } }); };
+    document.head.append(s);
+  }).catch(() => {});
+  async function youtube(caminho, opcoes = {}) {
+    const res = await fetch("https://www.googleapis.com/youtube/v3/" + caminho, { ...opcoes, headers: { Authorization: "Bearer " + ytToken, "Content-Type": "application/json" } });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || res.status);
+    return data;
+  }
+  function inscrever(channelId) {
+    const fazer = () => youtube("subscriptions?part=snippet", { method: "POST", body: JSON.stringify({ snippet: { resourceId: { kind: "youtube#channel", channelId } } }) })
+      .then(() => alert("Inscrito no seu YouTube também!")).catch((e) => alert("No YouTube: " + e.message));
+    if (ytToken) fazer();
+    else if (ytCliente) { ytDepois = () => { ytDepois = null; fazer(); }; ytCliente.requestAccessToken(); }
+  }
+  function botaoInscrever(id, nome) {
+    const b = document.createElement("button");
+    b.className = "inscrever";
+    const pintar = () => { const s = inscricoes.some((c) => c.id === id); b.textContent = s ? "Inscrito ✓" : "Inscrever-se"; b.classList.toggle("sim", s); };
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const tinha = inscricoes.some((c) => c.id === id);
+      inscricoes = tinha ? inscricoes.filter((c) => c.id !== id) : [{ id, nome }, ...inscricoes].slice(0, 100);
+      gravar("inscricoes", inscricoes);
+      salvar();
+      pintar();
+      if (!tinha) inscrever(id);
+    });
+    b.pintar = pintar;
+    pintar();
+    return b;
+  }
+
+const idUrl = new URLSearchParams(location.search).get("id") || "";
+const canalId = /^UC[\w-]{22}$/.test(idUrl) ? idUrl : null;
+const $ = (id) => document.getElementById(id);
+const ANO = new Date().getFullYear();
+const JOGOS = { "Roblox": /roblox|blox fruits|brookhaven/i, "Minecraft": /minecraft/i, "Free Fire": /free ?fire/i, "Fortnite": /fortnite/i,
+  "GTA": /\bgta\b/i, "Valorant": /valorant/i, "Counter-Strike": /counter.?strike|\bcs2\b|cs:? ?go/i, "League of Legends": /league of legends|\blol\b/i,
+  "Brawl Stars": /brawl stars/i, "Clash Royale": /clash royale/i, "EA FC / FIFA": /\bfifa\b|\bea ?fc\b|\befootball\b/i, "Call of Duty": /call of duty|warzone|\bcod\b/i, "Among Us": /among us/i };
+let videos = [], proxima = "", fim = false, aba = "novos", ocupado = false;
+
+async function carregar(paginas) {
+  if (ocupado || fim) return;
+  ocupado = true;
+  try {
+    for (let n = 0; n < paginas && !fim; n++) {
+      $("msg").textContent = "Carregando vídeos... " + videos.length;
+      const p = { part: "snippet", playlistId: "UU" + canalId.slice(2), maxResults: "50" };
+      if (proxima) p.pageToken = proxima;
+      const d = await servidor({ a: "yt", endpoint: "playlistItems", params: p });
+      videos.push(...d.items.map((x) => x.snippet));
+      proxima = d.nextPageToken || ""; fim = !proxima;
+    }
+    $("msg").textContent = "";
+  } catch (e) { $("msg").textContent = "Erro: " + e.message; }
+  ocupado = false;
+  pintar();
+}
+
+function pintar() {
+  const jogos = Object.keys(JOGOS).filter((j) => videos.some((v) => JOGOS[j].test(v.title)));
+  const abas = [["novos", "🔥 Acabou de sair"], ["ano", "📅 Safra " + ANO], ["antigos", "🕰️ Cápsula do tempo"], ...jogos.map((j) => [j, "🎮 " + j])];
+  $("abas").replaceChildren(...abas.map(([k, t]) => {
+    const b = document.createElement("button"); b.textContent = t; b.className = k === aba ? "ativa" : "";
+    b.onclick = async () => { aba = k; pintar(); if (k === "antigos") await carregar(20); };
+    return b;
+  }));
+  let lista;
+  if (aba === "novos") lista = videos;
+  else if (aba === "ano") lista = videos.filter((v) => new Date(v.publishedAt).getFullYear() === ANO);
+  else if (aba === "antigos") lista = [...videos].sort((a, b) => a.publishedAt.localeCompare(b.publishedAt)).slice(0, 48);
+  else lista = videos.filter((v) => JOGOS[aba].test(v.title));
+  $("grid").replaceChildren(...lista.map(card));
+  if (!lista.length && !ocupado) $("grid").textContent = "Nada por aqui ainda.";
+  $("maisBtn").hidden = fim;
+}
+
+function card(s) {
+  const a = document.createElement("a"); a.className = "card";
+  a.href = "index.html?v=" + encodeURIComponent(s.resourceId.videoId) + "&t=" + encodeURIComponent(s.title);
+  const img = document.createElement("img"); img.src = (s.thumbnails.medium || s.thumbnails.default)?.url || ""; img.alt = ""; img.loading = "lazy";
+  const h = document.createElement("h3"); h.textContent = s.title;
+  const m = document.createElement("div"); m.className = "meta"; m.textContent = new Date(s.publishedAt).toLocaleDateString("pt-BR");
+  a.append(img, progresso(s.resourceId.videoId), h, m);
+  return a;
+}
+
+$("maisBtn").onclick = () => carregar(10);
+
+(async () => {
+  if (!canalId) { $("nome").textContent = "Canal não informado"; return; }
+  try {
+    const d = await servidor({ a: "yt", endpoint: "channels", params: { part: "snippet,statistics,brandingSettings", id: canalId } });
+    const c = d.items?.[0];
+    if (!c) { $("nome").textContent = "Canal não encontrado"; return; }
+    document.title = c.snippet.title + " · AurumPlay";
+    $("nome").textContent = c.snippet.title;
+    if (Number(c.statistics.subscriberCount) >= 100000) {
+      const selo = document.createElement("img"); selo.src = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADgAAAA4CAMAAACfWMssAAAAkFBMVEVepOBKn+qq09s1keWSr9sylOwzkPMbffIbifJzs/HU6PZ/f39qdOlcqbLR19EAbv7//wDf36tan+qsrKyGvfAAAP8Af38nfe5/f79/wuz/AP8BeP4BhP4AAAD8/f1TpvGLw/AJkvwnh+9pqvAtmfApiPAmlvA2iegmh/AllfIVe/QUifTh7vf///8WkfY5mOixMElBAAAAMHRSTlMhVAonFW/8pLL//wIEBAj/AQWIBP8BAnoEKgH+/gD////5j/+Ry61QssnS0f8BylPdg3TfAAACU0lEQVR42pXXaZ+yIBAA8MEj3a6tPZ4L0gWPNNf6/t/uQbQE4nCnF/ZL/2EwgxOcbBGUlJaB9TToHxwhFFdDTXjUf8V3hND7YITarozD8NYSEe0tDOPy2qLAA5G4vOvII65XQgml4Ia7mpiD1uCEiFgDWWG/2UFrhy3sNv0zPEDMWEqckZYlgoMGoSL+oJS2oMEbwUP4bazBeIT4p3DDJuiTtNwo8FeD8TJZqxAI9sl8NR5BgoAqjD3yK8vycT0RTDBADVbD7O6S1EPGA68HgrFPCpet82k50TuHUGHsk6ObJc94/kqxW+KHy7Kv6WYHGDDslLKbfuWwpfDJOWOXNDhCbmJWw4tDGt01FBA6bJVGR64goLQcq5UqzY5QdFKXY7Vev6jS6MSQEDWS4+cVObvvXFnbOgKmOkXK42k5UYLuJOlwvEguz5e9GJwOO4jvMJ+vK7zjEQRzxhWZPOaH05UBL6vGJD9s8zknuZSrkpTdc32OuTrPj0EKp8sp5eQkf5K5qbK7McmVsirMTpPiVrVCLsxOlaKQQSvHwuwUmYo9R98cC3VeTLIZ4A5ho3xykkTRMDlHSAzS4O6Swf7+CND31sLshGwBpIdOpM2QtodIsouUp9VngpcFSf8psF8MWa/C3/h1GYxVyPPudZF89Elzu7JEEVLp7coJzrxDujhZw+IbmHq5wzZyjFtF297eBIJ9PHf3uLUuC9u6G91xyIvkk05Mi6fRPb2jJGFngHsn0vD3Z5am5z++Zv4E4VEcxMbARGbuAfz/Ah6xf6tWb3vr6f8cRU6OsYDNAQAAAABJRU5ErkJggg=="; selo.alt = "Verificado"; selo.style.cssText = "width:24px;height:24px;margin-left:6px;vertical-align:middle";
+      $("nome").append(selo);
+    }
+    $("avatar").src = (c.snippet.thumbnails.high || c.snippet.thumbnails.default).url;
+    const banner = c.brandingSettings?.image?.bannerExternalUrl;
+    if (banner) $("banner").style.background = `url("${banner}") center/cover`;
+    const n = Number(c.statistics.subscriberCount || 0).toLocaleString("pt-BR", { notation: "compact" });
+    $("stats").textContent = n + " inscritos · " + c.statistics.videoCount + " vídeos";
+    $("stats").after(botaoInscrever(c.id, c.snippet.title));
+    await carregar(4);
+  } catch (e) { $("msg").textContent = "Erro: " + e.message; }
+})();
+</script>
+</body>
+</html>
