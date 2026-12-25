@@ -1,0 +1,69 @@
+  const CORES = { bronze: ["#f0c090", "#7a4318"], prata: ["#ffffff", "#7d838c"], ouro: ["#fff09a", "#c98200"], diamante: ["#d2fbff", "#0f7ad1"],
+    ametista: ["#e8bdff", "#5a10c0"], arcoiris: ["#ff3bd4", "#21c7ff", "#4be04b", "#ffd21f"], rubi: ["#ffa0a0", "#9c0020"],
+    esmeralda: ["#b0ffd0", "#027a40"], obsidiana: ["#a79dd0", "#0e0b18"], fenix: ["#fff27a", "#ff6a00", "#c4001a"],
+    dragao: ["#7dffea", "#0a8f6a", "#2a0a4a"], imperador: ["#fffbe0", "#ffc400", "#b3003c"] };
+  // cada degrau ganha mais detalhes: estrelas, asas, chifres e coroa
+  function coroa(id) {
+    const c = CORES[id], el = document.createElement("span");
+    if (!c) return el;
+    const n = Object.keys(CORES).indexOf(id), f = `url(#g-${id})`;
+    const asa = (d) => `<path d="${d}" fill="${f}" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>`;
+    let s = `<defs><linearGradient id="g-${id}" x2="1" y2="1">${c.map((x, k) => `<stop offset="${k / (c.length - 1)}" stop-color="${x}"/>`).join("")}</linearGradient></defs>`;
+    if (n >= 3) s += asa("M18 22 1 12l5 11-4 1 7 7-3 2 13 6Z") + asa("M46 22l17-10-5 11 4 1-7 7 3 2-13 6Z");
+    if (n >= 6) s += asa("M20 16 10 2l16 9Z") + asa("M44 16 54 2l-16 9Z");
+    s += asa("M32 9 49 17v17q-3 13-17 21-14-8-17-21V17Z") + `<path d="M32 16 43 21v12q-2 8-11 14-9-6-11-14V21Z" fill="#000" opacity=".35"/><path d="m32 22 7 10-7 11-7-11Z" fill="${f}" stroke="#fff"/>`;
+    if (n >= 8) s += asa("M22 11 20 0l7 5 5-5 5 5 7-5-2 11Z");
+    for (let k = 0; k < (n % 3) + 1; k++) s += `<circle cx="${32 + (k - (n % 3) / 2) * 9}" cy="59" r="3" fill="#ffd94a"/>`;
+    el.innerHTML = `<svg class="coroa" style="--brilho:${c[1]}" viewBox="0 -2 64 66" aria-label="${id}">${s}</svg>`;
+    return el;
+  }
+  async function moedas(corpo) {
+    const token = (await sessao())?.access_token;
+    if (!token) return;
+    try {
+      const res = await fetch(SB_URL.replace(/api$/, "moedas"), { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + SB_ANON }, body: JSON.stringify({ ...corpo, token }) });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.erro || res.status);
+      pintarMoedas(d);
+    } catch (e) { $("resumo").textContent = e.message; }
+  }
+  function pintarMoedas(d) {
+    $("saldo").textContent = d.saldo;
+    $("minhaCoroa").replaceChildren(coroa(d.ativa));
+    $("resumo").textContent = `Saldo: ${d.saldo} Aurums. Vídeos completos hoje: ${d.hoje}. Cada um vale 10, com bônus no 5º, 10º e 20º do dia.`;
+    $("loja").replaceChildren(...d.loja.map((p) => {
+      const linha = document.createElement("div"); linha.className = "item";
+      const nome = document.createElement("span"); nome.textContent = p.nome;
+      const b = document.createElement("button"); b.className = "btn";
+      const tem = d.minhas.includes(p.id);
+      b.textContent = d.ativa === p.id ? "Em uso" : tem ? "Usar" : p.preco + " Aurums";
+      b.addEventListener("click", () => moedas({ a: "comprar", item: p.id }));
+      const moeda = document.createElement("img"); moeda.src = ICONE_AURUM; moeda.alt = "";
+      linha.append(coroa(p.id), nome, moeda, b);
+      return linha;
+    }));
+  }
+  const abrirCfg = () => { $("cfg").showModal(); moedas({ a: "ver" }); };
+  $("cfgBtn").addEventListener("click", abrirCfg);
+  $("saldoBtn").addEventListener("click", abrirCfg);
+  moedas({ a: "ver" });
+
+  // marca quanto de cada vídeo foi assistido
+  let ultimoEnvio = 0;
+  setInterval(() => {
+    if (!modal.classList.contains("aberto") || !playerPronto) return;
+    const dados = ytPlayer.getVideoData(), dur = ytPlayer.getDuration();
+    if (!dados.video_id || dados.isLive || !dur) return;
+    const id = dados.video_id, antes = assistidos[id] || 0;
+    let p = ytPlayer.getCurrentTime() / dur;
+    if (p >= 0.9) p = 1;
+    if (p <= antes) return;
+    assistidos[id] = p;
+    gravar("assistidos", assistidos);
+    repintar();
+    if (p === 1) moedas({ a: "ganhar", video: id });
+    if (p === 1 || Date.now() - ultimoEnvio > 30000) { ultimoEnvio = Date.now(); salvar(); }
+  }, 2000);
+  if (/^[\w-]{11}$/.test(parametros.get("v") || "")) {
+    abrirPlayer({ id: parametros.get("v"), title: (parametros.get("t") || "").slice(0, 150) });
+  }
