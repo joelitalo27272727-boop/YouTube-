@@ -8,15 +8,15 @@
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, sans-serif; background: #0f0f0f; color: #f1f1f1; }
   header { display: flex; gap: 12px; align-items: center; padding: 12px 20px; background: #181818; position: sticky; top: 0; z-index: 10; }
-  header h1 { font-size: 20px; margin: 0; color: #ff0033; white-space: nowrap; }
+  header h1 { font-size: 20px; margin: 0; color: #ff0033; white-space: nowrap; cursor: pointer; }
   #busca { flex: 1; display: flex; max-width: 640px; margin: 0 auto; }
-  #busca input { flex: 1; padding: 10px 14px; border: 1px solid #303030; border-radius: 20px 0 0 20px; background: #121212; color: #f1f1f1; font-size: 15px; outline: none; }
+  #busca input { flex: 1; min-width: 0; padding: 10px 14px; border: 1px solid #303030; border-radius: 20px 0 0 20px; background: #121212; color: #f1f1f1; font-size: 15px; outline: none; }
   #busca button { padding: 0 18px; border: 1px solid #303030; border-left: none; border-radius: 0 20px 20px 0; background: #222; color: #f1f1f1; cursor: pointer; }
   main { padding: 20px; }
   h2 { font-size: 16px; margin: 0 0 12px; color: #aaa; font-weight: 600; }
   #inscricoes { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 24px; min-height: 40px; }
   .canal { display: flex; flex-direction: column; align-items: center; width: 84px; flex-shrink: 0; cursor: pointer; font-size: 12px; text-align: center; }
-  .canal img { width: 64px; height: 64px; border-radius: 50%; margin-bottom: 6px; }
+  .canal img { width: 64px; height: 64px; border-radius: 50%; margin-bottom: 6px; background: #222; }
   .canal span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 100%; }
   .vazio { color: #777; font-size: 13px; }
   #grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
@@ -24,6 +24,8 @@
   .video img { width: 100%; border-radius: 10px; aspect-ratio: 16/9; object-fit: cover; background: #222; }
   .video h3 { font-size: 14px; margin: 8px 0 4px; line-height: 1.3; }
   .video p { font-size: 12px; color: #aaa; margin: 0; }
+  .link { color: #aaa; }
+  .link:hover { color: #f1f1f1; text-decoration: underline; cursor: pointer; }
   #player { display: none; margin-bottom: 20px; }
   #player .frame { position: relative; width: 100%; aspect-ratio: 16/9; border-radius: 10px; overflow: hidden; background: #000; }
   #player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
@@ -31,15 +33,22 @@
   #player h2 { color: #f1f1f1; font-size: 18px; margin: 0; }
   button.inscrever { padding: 8px 16px; border: none; border-radius: 18px; background: #ff0033; color: #fff; font-weight: 600; cursor: pointer; }
   button.inscrever.ativo { background: #333; }
-  #status { color: #aaa; font-size: 13px; margin-bottom: 12px; min-height: 16px; }
-  #canalAtual { display: none; align-items: center; gap: 10px; margin-bottom: 14px; }
-  #canalAtual img { width: 40px; height: 40px; border-radius: 50%; }
-  #voltar { background: none; border: none; color: #3ea6ff; cursor: pointer; padding: 0; font-size: 14px; }
+  #status { color: #aaa; font-size: 13px; margin-bottom: 12px; min-height: 16px; word-break: break-word; }
+  #perfil { display: none; }
+  #perfil .banner { width: 100%; aspect-ratio: 6/1; background: #222 center/cover no-repeat; border-radius: 12px; }
+  #perfil .topo { display: flex; align-items: center; gap: 16px; margin: 16px 0 8px; flex-wrap: wrap; }
+  #perfil .topo img { width: 96px; height: 96px; border-radius: 50%; background: #222; }
+  #perfil .topo .texto { flex: 1; min-width: 200px; }
+  #perfil h2 { color: #f1f1f1; font-size: 22px; margin: 0 0 4px; }
+  #perfil .stats { color: #aaa; font-size: 13px; }
+  #perfil .desc { color: #bbb; font-size: 13px; white-space: pre-line; margin: 12px 0 20px; max-height: 80px; overflow: hidden; }
+  #perfil .sep { border: none; border-top: 1px solid #272727; margin: 8px 0 20px; }
+  #voltar { background: none; border: none; color: #3ea6ff; cursor: pointer; padding: 0 0 12px; font-size: 14px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>YTN</h1>
+  <h1 id="logo">YTN</h1>
   <form id="busca">
     <input id="termo" type="search" placeholder="Pesquisar vídeos" autocomplete="off">
     <button type="submit">Buscar</button>
@@ -47,20 +56,39 @@
 </header>
 
 <main>
-  <h2>Inscrições</h2>
-  <div id="inscricoes"><span class="vazio">Nenhum canal inscrito ainda.</span></div>
+  <div id="inicio">
+    <h2>Inscrições</h2>
+    <div id="inscricoes"><span class="vazio">Nenhum canal inscrito ainda.</span></div>
+  </div>
 
   <div id="player">
     <div class="frame"><iframe id="frame" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>
     <div class="info">
-      <h2 id="tituloVideo"></h2>
+      <div>
+        <h2 id="tituloVideo"></h2>
+        <p class="link" id="linkCanal" style="margin:6px 0 0; font-size:13px;"></p>
+      </div>
       <button class="inscrever" id="btnInscrever"></button>
     </div>
   </div>
 
-  <div id="canalAtual">
+  <div id="perfil">
     <button id="voltar">← Voltar</button>
+    <div class="banner" id="pBanner"></div>
+    <div class="topo">
+      <img id="pAvatar" alt="">
+      <div class="texto">
+        <h2 id="pNome"></h2>
+        <div class="stats" id="pStats"></div>
+      </div>
+      <button class="inscrever" id="pBtn"></button>
+    </div>
+    <div class="desc" id="pDesc"></div>
+    <hr class="sep">
+    <h2>Vídeos</h2>
+    <div id="pVideos"></div>
   </div>
+
   <div id="status"></div>
   <div id="grade"></div>
 </main>
@@ -71,6 +99,7 @@ const API = "https://cdxjtdixdkfefgxvbkeo.supabase.co/functions/v1/ytn-api";
 const $ = (id) => document.getElementById(id);
 let inscritos = new Map();
 let videoAtual = null;
+let canalAberto = null;
 
 async function chamar(params, opts = {}) {
   const url = new URL(API);
@@ -83,19 +112,33 @@ async function chamar(params, opts = {}) {
 
 function setStatus(msg) { $("status").textContent = msg || ""; }
 
-function mostrarGrade(videos) {
-  const grade = $("grade");
-  grade.innerHTML = "";
-  if (!videos.length) { setStatus("Nada encontrado."); return; }
-  for (const v of videos) {
-    const el = document.createElement("div");
-    el.className = "video";
-    el.innerHTML = `<img src="${v.thumbnail || ""}" alt=""><h3></h3><p></p>`;
-    el.querySelector("h3").textContent = v.title;
-    el.querySelector("p").textContent = v.channelName;
-    el.onclick = () => tocar(v);
-    grade.appendChild(el);
-  }
+function formatarNumero(n) {
+  if (n === null || n === undefined || n === "") return "";
+  return Number(n).toLocaleString("pt-BR");
+}
+
+function criarCardVideo(v) {
+  const el = document.createElement("div");
+  el.className = "video";
+  el.innerHTML = `<img src="${v.thumbnail || ""}" alt=""><h3></h3><p></p>`;
+  el.querySelector("h3").textContent = v.title;
+  el.querySelector("p").textContent = v.channelName;
+  el.onclick = () => tocar(v);
+  return el;
+}
+
+function mostrarGrade(videos, alvo = $("grade")) {
+  alvo.innerHTML = "";
+  if (!videos.length) { setStatus("Nenhum vídeo encontrado."); return; }
+  for (const v of videos) alvo.appendChild(criarCardVideo(v));
+}
+
+function mostrarSecao(qual) {
+  $("inicio").style.display = qual === "inicio" ? "block" : "none";
+  $("perfil").style.display = qual === "perfil" ? "block" : "none";
+  $("grade").style.display = qual === "busca" ? "grid" : "none";
+  if (qual !== "busca") $("grade").innerHTML = "";
+  if (qual !== "perfil") $("pVideos").innerHTML = "";
 }
 
 function tocar(v) {
@@ -103,6 +146,9 @@ function tocar(v) {
   $("player").style.display = "block";
   $("frame").src = `https://www.youtube.com/embed/${v.videoId}?autoplay=1`;
   $("tituloVideo").textContent = v.title;
+  const link = $("linkCanal");
+  link.textContent = v.channelName;
+  link.onclick = () => abrirPerfil(v.channelId);
   atualizarBotao(v.channelId, v.channelName);
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -112,10 +158,10 @@ function atualizarBotao(channelId, channelName) {
   const ativo = inscritos.has(channelId);
   btn.textContent = ativo ? "Inscrito" : `Inscrever-se em ${channelName}`;
   btn.className = "inscrever" + (ativo ? " ativo" : "");
-  btn.onclick = () => alternarInscricao(channelId, channelName);
+  btn.onclick = () => alternarInscricao(channelId, channelName, () => atualizarBotao(channelId, channelName));
 }
 
-async function alternarInscricao(channelId, channelName) {
+async function alternarInscricao(channelId, channelName, depois) {
   const ativo = inscritos.has(channelId);
   try {
     if (ativo) {
@@ -130,7 +176,7 @@ async function alternarInscricao(channelId, channelName) {
       inscritos.set(channelId, item);
     }
     renderInscricoes();
-    if (videoAtual) atualizarBotao(videoAtual.channelId, videoAtual.channelName);
+    if (depois) depois();
   } catch (e) {
     setStatus("Erro ao atualizar inscrição: " + e.message);
   }
@@ -148,26 +194,49 @@ function renderInscricoes() {
     el.className = "canal";
     el.innerHTML = `<img src="${c.channel_avatar || ""}" alt=""><span></span>`;
     el.querySelector("span").textContent = c.channel_name;
-    el.onclick = () => abrirCanal(c.channel_id, c.channel_name);
+    el.onclick = () => abrirPerfil(c.channel_id);
     box.appendChild(el);
   }
 }
 
-async function abrirCanal(channelId, channelName) {
-  setStatus("Carregando vídeos de " + channelName + "...");
-  $("canalAtual").style.display = "flex";
+async function abrirPerfil(channelId) {
+  canalAberto = channelId;
+  mostrarSecao("perfil");
+  setStatus("Carregando canal...");
   try {
-    const { items } = await chamar({ action: "channel", channelId });
+    const info = await chamar({ action: "channel-info", channelId });
     setStatus("");
-    mostrarGrade(items);
+    $("pBanner").style.backgroundImage = info.banner ? `url("${info.banner}")` : "none";
+    $("pAvatar").src = info.avatar || "";
+    $("pNome").textContent = info.title;
+    const partes = [];
+    if (info.subscribers !== null) partes.push(formatarNumero(info.subscribers) + " inscritos");
+    if (info.videoCount) partes.push(formatarNumero(info.videoCount) + " vídeos");
+    $("pStats").textContent = partes.join(" • ");
+    $("pDesc").textContent = info.description;
+    atualizarBotaoPerfil(channelId, info.title);
+    const { items } = await chamar({ action: "channel", channelId });
+    mostrarGrade(items, $("pVideos"));
   } catch (e) {
-    setStatus("Erro: " + e.message);
+    setStatus("Erro ao carregar canal: " + e.message);
   }
 }
 
+function atualizarBotaoPerfil(channelId, nome) {
+  const btn = $("pBtn");
+  const ativo = inscritos.has(channelId);
+  btn.textContent = ativo ? "Inscrito" : "Inscrever-se";
+  btn.className = "inscrever" + (ativo ? " ativo" : "");
+  btn.onclick = () => alternarInscricao(channelId, nome, () => atualizarBotaoPerfil(channelId, nome));
+}
+
 $("voltar").onclick = () => {
-  $("canalAtual").style.display = "none";
-  $("grade").innerHTML = "";
+  mostrarSecao("inicio");
+  setStatus("");
+};
+
+$("logo").onclick = () => {
+  mostrarSecao("inicio");
   setStatus("");
 };
 
@@ -175,15 +244,14 @@ $("busca").onsubmit = async (ev) => {
   ev.preventDefault();
   const q = $("termo").value.trim();
   if (!q) return;
-  $("canalAtual").style.display = "none";
+  mostrarSecao("busca");
   setStatus("Buscando...");
-  $("grade").innerHTML = "";
   try {
     const { items } = await chamar({ action: "search", q });
     setStatus("");
     mostrarGrade(items);
   } catch (e) {
-    setStatus("Erro: " + e.message);
+    setStatus("Erro na busca: " + e.message);
   }
 };
 
