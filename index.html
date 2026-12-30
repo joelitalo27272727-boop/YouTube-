@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YTN</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #0f0f0f; color: #f1f1f1; }
+  header { display: flex; gap: 12px; align-items: center; padding: 12px 20px; background: #181818; position: sticky; top: 0; z-index: 10; }
+  header h1 { font-size: 20px; margin: 0; color: #ff0033; white-space: nowrap; cursor: pointer; }
+  #busca { flex: 1; display: flex; max-width: 640px; margin: 0 auto; }
+  #busca input { flex: 1; min-width: 0; padding: 10px 14px; border: 1px solid #303030; border-radius: 20px 0 0 20px; background: #121212; color: #f1f1f1; font-size: 15px; outline: none; }
+  #busca button { padding: 0 18px; border: 1px solid #303030; border-left: none; border-radius: 0 20px 20px 0; background: #222; color: #f1f1f1; cursor: pointer; }
+  nav#abas { display: flex; gap: 8px; padding: 10px 20px; background: #0f0f0f; position: sticky; top: 61px; z-index: 9; border-bottom: 1px solid #222; }
+  nav#abas button { padding: 7px 16px; border: none; border-radius: 16px; background: #222; color: #f1f1f1; cursor: pointer; font-size: 14px; }
+  nav#abas button.ativa { background: #f1f1f1; color: #0f0f0f; }
+  main { padding: 20px; }
+  h2 { font-size: 16px; margin: 0 0 12px; color: #aaa; font-weight: 600; }
+  section { display: none; }
+  #inscricoes { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 24px; min-height: 40px; }
+  .canal { display: flex; flex-direction: column; align-items: center; width: 84px; flex-shrink: 0; cursor: pointer; font-size: 12px; text-align: center; }
+  .canal img { width: 64px; height: 64px; border-radius: 50%; margin-bottom: 6px; background: #222; }
+  .canal span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 100%; }
+  .vazio { color: #777; font-size: 13px; }
+  .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
+  .grade.shorts { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+  .video { cursor: pointer; }
+  .video img { width: 100%; border-radius: 10px; aspect-ratio: 16/9; object-fit: cover; background: #222; }
+  .grade.shorts .video img { aspect-ratio: 9/16; }
+  .video h3 { font-size: 14px; margin: 8px 0 4px; line-height: 1.3; }
+  .video p { font-size: 12px; color: #aaa; margin: 0; }
+  button.inscrever { padding: 8px 16px; border: none; border-radius: 18px; background: #ff0033; color: #fff; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  button.inscrever.ativo { background: #333; }
+  #status { color: #aaa; font-size: 13px; margin: 14px 0; min-height: 16px; word-break: break-word; text-align: center; }
+
+  /* Overlays em tela cheia */
+  .overlay { position: fixed; inset: 0; background: #000; z-index: 100; display: none; flex-direction: column; }
+  #longo .barra { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #111; }
+  #longo .barra .titulo { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #longo .barra button.fechar { background: none; border: none; color: #fff; font-size: 20px; cursor: pointer; padding: 0 6px; }
+  #frameLongo { flex: 1; width: 100%; border: 0; }
+
+  #shorts { background: #000; }
+  #shorts .fechar { position: absolute; top: 12px; left: 12px; z-index: 5; background: rgba(0,0,0,0.5); border: none; color: #fff; font-size: 20px; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; }
+  #rolagemShorts { height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; }
+  .slide { position: relative; height: 100%; scroll-snap-align: start; display: flex; align-items: center; justify-content: center; }
+  .slide iframe { border: 0; width: min(100vw, calc(100dvh * 9 / 16)); height: min(100dvh, calc(100vw * 16 / 9)); }
+  .slide .info { position: absolute; left: 14px; right: 14px; bottom: 16px; color: #fff; text-shadow: 0 1px 3px #000; pointer-events: none; font-size: 14px; }
+  .slide .info span { color: #ddd; font-size: 12px; }
+
+  #perfil .banner { width: 100%; aspect-ratio: 6/1; background: #222 center/cover no-repeat; border-radius: 12px; }
+  #perfil .topo { display: flex; align-items: center; gap: 16px; margin: 16px 0 8px; flex-wrap: wrap; }
+  #perfil .topo img { width: 96px; height: 96px; border-radius: 50%; background: #222; }
+  #perfil .topo .texto { flex: 1; min-width: 200px; }
+  #perfil h2 { color: #f1f1f1; font-size: 22px; margin: 0 0 4px; }
+  #perfil .stats { color: #aaa; font-size: 13px; }
+  #perfil .desc { color: #bbb; font-size: 13px; white-space: pre-line; margin: 12px 0 20px; max-height: 80px; overflow: hidden; }
+  #perfil .sep { border: none; border-top: 1px solid #272727; margin: 8px 0 20px; }
+  #voltar { background: none; border: none; color: #3ea6ff; cursor: pointer; padding: 0 0 12px; font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="logo">YTN</h1>
+  <form id="busca">
+    <input id="termo" type="search" placeholder="Pesquisar vídeos" autocomplete="off">
+    <button type="submit">Buscar</button>
+  </form>
+</header>
+
+<nav id="abas">
+  <button data-aba="inicio" class="ativa">Início</button>
+  <button data-aba="shorts">Shorts</button>
+</nav>
+
+<main>
+  <section id="secInicio">
+    <h2>Inscrições</h2>
+    <div id="inscricoes"><span class="vazio">Nenhum canal inscrito ainda.</span></div>
+    <h2>Recomendados</h2>
+    <div class="grade" id="gradeInicio"></div>
+  </section>
+
+  <section id="secShorts">
+    <h2>Shorts</h2>
+    <div class="grade shorts" id="gradeShorts"></div>
+  </section>
+
+  <section id="secBusca">
+    <div class="grade" id="gradeBusca"></div>
+  </section>
+
+  <section id="perfil">
+    <button id="voltar">← Voltar</button>
+    <div class="banner" id="pBanner"></div>
+    <div class="topo">
+      <img id="pAvatar" alt="">
+      <div class="texto">
+        <h2 id="pNome"></h2>
+        <div class="stats" id="pStats"></div>
+      </div>
+      <button class="inscrever" id="pBtn"></button>
+    </div>
+    <div class="desc" id="pDesc"></div>
+    <hr class="sep">
+    <h2>Vídeos</h2>
+    <div class="grade" id="pVideos"></div>
+  </section>
+
+  <div id="status"></div>
+</main>
+
+<!-- Vídeo longo: tela cheia, deitada -->
+<div id="longo" class="overlay">
+  <div class="barra">
+    <button class="fechar" id="fecharLongo">✕</button>
+    <span class="titulo" id="tituloLongo"></span>
+    <button class="inscrever" id="btnInscreverLongo"></button>
+  </div>
+  <iframe id="frameLongo" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+</div>
+
+<!-- Shorts: tela cheia, rolagem vertical entre shorts -->
+<div id="shorts" class="overlay">
+  <button class="fechar" id="fecharShorts">✕</button>
+  <div id="rolagemShorts"></div>
+</div>
+
+<script>
+const API = "https://cdxjtdixdkfefgxvbkeo.supabase.co/functions/v1/ytn-api";
+
+const $ = (id) => document.getElementById(id);
+let inscritos = new Map();
+let abaAtual = "inicio";
+let lista = null;
+
+// Todos os shorts carregados na lista atual (usados pelo visualizador)
+let shortsDados = [];
+let renderizados = 0;
+let videoLongo = null;
+
+async function chamar(params, opts = {}) {
+  const url = new URL(API);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  const r = await fetch(url.toString(), opts);
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || "Erro");
+  return data;
+}
+
+function setStatus(msg) { $("status").textContent = msg || ""; }
+
+function formatarNumero(n) {
+  if (n === null || n === undefined || n === "") return "";
+  return Number(n).toLocaleString("pt-BR");
+}
+
+function criarCardVideo(v, aoClicar) {
+  const el = document.createElement("div");
+  el.className = "video";
+  el.innerHTML = `<img src="${v.thumbnail || ""}" alt=""><h3></h3><p></p>`;
+  el.querySelector("h3").textContent = v.title;
+  el.querySelector("p").textContent = v.channelName;
+  el.onclick = aoClicar;
+  return el;
+}
+
+// Carrega a próxima página da lista atual
+async function carregarMais() {
+  if (!lista || lista.carregando) return;
+  if (lista.fim) {
+    // No feed, quando o YouTube acaba os resultados, começa outro tema para não parar
+    if (lista.modo !== "feed") return;
+    lista.token = null;
+    lista.fim = false;
+    lista.q = "";
+  }
+  const id = lista.id;
+  lista.carregando = true;
+  setStatus("Carregando...");
+  try {
+    const params = { action: lista.modo };
+    if (lista.modo === "search") params.q = lista.q;
+    if (lista.modo === "channel") params.channelId = lista.canal;
+    if (lista.modo === "feed") {
+      params.tipo = lista.tipo;
+      if (lista.q) params.q = lista.q;
+    }
+    if (lista.token) params.pageToken = lista.token;
+    const data = await chamar(params);
+    if (id !== lista.id) return;
+    if (lista.modo === "feed" && !lista.q && data.q) lista.q = data.q;
+    lista.token = data.nextPageToken || null;
+    if (!lista.token) lista.fim = true;
+
+    const ehShorts = lista.modo === "feed" && lista.tipo === "shorts";
+    for (const v of data.items) {
+      if (ehShorts) {
+        const idx = shortsDados.length;
+        shortsDados.push(v);
+        lista.alvo.appendChild(criarCardVideo(v, () => abrirShortsEm(idx)));
+      } else {
+        lista.alvo.appendChild(criarCardVideo(v, () => abrirLongo(v)));
+      }
+    }
+    if ($("shorts").style.display === "flex") renderizarAte(shortsDados.length);
+    setStatus(lista.alvo.children.length === 0 ? "Nada encontrado." : "");
+  } catch (e) {
+    if (id === lista.id) setStatus("Erro: " + e.message);
+  } finally {
+    if (id === lista.id) lista.carregando = false;
+  }
+}
+
+// Começa uma lista nova do zero
+function comecarLista(cfg) {
+  lista = {
+    id: (lista ? lista.id : 0) + 1,
+    modo: cfg.modo,
+    q: cfg.q || "",
+    canal: cfg.canal || "",
+    tipo: cfg.tipo || "videos",
+    alvo: cfg.alvo,
+    token: null,
+    fim: false,
+    carregando: false,
+  };
+  if (cfg.modo === "feed" && cfg.tipo === "shorts") shortsDados = [];
+  lista.alvo.innerHTML = "";
+  setStatus("");
+  carregarMais();
+}
+
+// Scroll infinito das páginas normais
+window.addEventListener("scroll", () => {
+  if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 800) carregarMais();
+});
+
+function mostrarSecao(id) {
+  for (const s of ["secInicio", "secShorts", "secBusca", "perfil"]) {
+    $(s).style.display = s === id ? "block" : "none";
+  }
+}
+
+function marcarAba(aba) {
+  abaAtual = aba;
+  document.querySelectorAll("nav#abas button").forEach((b) => {
+    b.classList.toggle("ativa", b.dataset.aba === aba);
+  });
+}
+
+function irParaInicio() {
+  marcarAba("inicio");
+  mostrarSecao("secInicio");
+  if (!(lista && lista.modo === "feed" && lista.tipo === "videos" && lista.alvo === $("gradeInicio"))) {
+    comecarLista({ modo: "feed", tipo: "videos", alvo: $("gradeInicio") });
+  }
+}
+
+function irParaShorts() {
+  marcarAba("shorts");
+  mostrarSecao("secShorts");
+  if (!(lista && lista.modo === "feed" && lista.tipo === "shorts" && lista.alvo === $("gradeShorts"))) {
+    comecarLista({ modo: "feed", tipo: "shorts", alvo: $("gradeShorts") });
+  }
+}
+
+document.querySelectorAll("nav#abas button").forEach((b) => {
+  b.onclick = () => (b.dataset.aba === "shorts" ? irParaShorts() : irParaInicio());
+});
+
+/* ---------- Vídeo longo em tela cheia e deitada ---------- */
+
+function abrirLongo(v) {
+  videoLongo = v;
+  $("frameLongo").src = `https://www.youtube.com/embed/${v.videoId}?autoplay=1&rel=0`;
+  $("tituloLongo").textContent = v.title;
+  atualizarBotaoLongo();
+  const el = $("longo");
+  el.style.display = "flex";
+  if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  if (screen.orientation && screen.orientation.lock) {
+    screen.orientation.lock("landscape").catch(() => {});
+  }
+}
+
+function fecharLongo() {
+  $("frameLongo").src = "";
+  $("longo").style.display = "none";
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  if (screen.orientation && screen.orientation.unlock) {
+    try { screen.orientation.unlock(); } catch (e) {}
+  }
+}
+
+function atualizarBotaoLongo() {
+  const v = videoLongo;
+  const btn = $("btnInscreverLongo");
+  const ativo = inscritos.has(v.channelId);
+  btn.textContent = ativo ? "Inscrito" : "Inscrever-se";
+  btn.className = "inscrever" + (ativo ? " ativo" : "");
+  btn.onclick = () => alternarInscricao(v.channelId, v.channelName, atualizarBotaoLongo);
+}
+
+$("fecharLongo").onclick = fecharLongo;
+
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement && $("longo").style.display === "flex") fecharLongo();
+});
+
+/* ---------- Shorts: rolagem vertical, um de cada vez ---------- */
+
+// Toca o short só quando ele está na tela, e para quando sai
+const observadorShorts = new IntersectionObserver((entradas) => {
+  for (const e of entradas) {
+    const ifr = e.target.querySelector("iframe");
+    ifr.src = e.isIntersecting ? ifr.dataset.src : "";
+  }
+}, { root: $("rolagemShorts"), threshold: 0.6 });
+
+function criarSlide(v) {
+  const s = document.createElement("div");
+  s.className = "slide";
+  s.innerHTML = `<iframe allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+    <div class="info"><strong></strong><br><span></span></div>`;
+  const ifr = s.querySelector("iframe");
+  ifr.dataset.src = `https://www.youtube.com/embed/${v.videoId}?autoplay=1&playsinline=1&rel=0`;
+  s.querySelector("strong").textContent = v.title;
+  s.querySelector("span").textContent = v.channelName;
+  observadorShorts.observe(s);
+  return s;
+}
+
+function renderizarAte(n) {
+  const roll = $("rolagemShorts");
+  while (renderizados < n && renderizados < shortsDados.length) {
+    roll.appendChild(criarSlide(shortsDados[renderizados]));
+    renderizados++;
+  }
+}
+
+function abrirShortsEm(indice) {
+  const roll = $("rolagemShorts");
+  roll.innerHTML = "";
+  renderizados = 0;
+  renderizarAte(shortsDados.length);
+  $("shorts").style.display = "flex";
+  const alvo = roll.children[indice];
+  if (alvo) alvo.scrollIntoView({ behavior: "auto", block: "start" });
+}
+
+function fecharShorts() {
+  $("shorts").style.display = "none";
+  $("rolagemShorts").innerHTML = "";
+  renderizados = 0;
+}
+
+$("fecharShorts").onclick = fecharShorts;
+
+// Perto do fim, carrega mais shorts (sem parar nunca)
+$("rolagemShorts").addEventListener("scroll", () => {
+  const r = $("rolagemShorts");
+  if (r.scrollTop + r.clientHeight >= r.scrollHeight - r.clientHeight * 2) {
+    if (renderizados < shortsDados.length) renderizarAte(shortsDados.length);
+    else carregarMais();
+  }
+});
+
+/* ---------- Inscrições e perfil ---------- */
+
+async function alternarInscricao(channelId, channelName, depois) {
+  const ativo = inscritos.has(channelId);
+  try {
+    if (ativo) {
+      await chamar({ action: "unsubscribe", channelId }, { method: "DELETE" });
+      inscritos.delete(channelId);
+    } else {
+      const { item } = await chamar({ action: "subscribe" }, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channelId }),
+      });
+      inscritos.set(channelId, item);
+    }
+    renderInscricoes();
+    if (depois) depois();
+  } catch (e) {
+    setStatus("Erro ao atualizar inscrição: " + e.message);
+  }
+}
+
+function renderInscricoes() {
+  const box = $("inscricoes");
+  box.innerHTML = "";
+  if (!inscritos.size) {
+    box.innerHTML = '<span class="vazio">Nenhum canal inscrito ainda.</span>';
+    return;
+  }
+  for (const c of inscritos.values()) {
+    const el = document.createElement("div");
+    el.className = "canal";
+    el.innerHTML = `<img src="${c.channel_avatar || ""}" alt=""><span></span>`;
+    el.querySelector("span").textContent = c.channel_name;
+    el.onclick = () => abrirPerfil(c.channel_id);
+    box.appendChild(el);
+  }
+}
+
+async function abrirPerfil(channelId) {
+  marcarAba("");
+  mostrarSecao("perfil");
+  setStatus("Carregando canal...");
+  try {
+    const info = await chamar({ action: "channel-info", channelId });
+    setStatus("");
+    $("pBanner").style.backgroundImage = info.banner ? `url("${info.banner}")` : "none";
+    $("pAvatar").src = info.avatar || "";
+    $("pNome").textContent = info.title;
+    const partes = [];
+    if (info.subscribers !== null) partes.push(formatarNumero(info.subscribers) + " inscritos");
+    if (info.videoCount) partes.push(formatarNumero(info.videoCount) + " vídeos");
+    $("pStats").textContent = partes.join(" • ");
+    $("pDesc").textContent = info.description;
+    atualizarBotaoPerfil(channelId, info.title);
+    comecarLista({ modo: "channel", canal: channelId, alvo: $("pVideos") });
+  } catch (e) {
+    setStatus("Erro ao carregar canal: " + e.message);
+  }
+}
+
+function atualizarBotaoPerfil(channelId, nome) {
+  const btn = $("pBtn");
+  const ativo = inscritos.has(channelId);
+  btn.textContent = ativo ? "Inscrito" : "Inscrever-se";
+  btn.className = "inscrever" + (ativo ? " ativo" : "");
+  btn.onclick = () => alternarInscricao(channelId, nome, () => atualizarBotaoPerfil(channelId, nome));
+}
+
+$("voltar").onclick = () => {
+  if (abaAtual === "shorts") irParaShorts(); else irParaInicio();
+};
+
+$("logo").onclick = () => irParaInicio();
+
+$("busca").onsubmit = (ev) => {
+  ev.preventDefault();
+  const q = $("termo").value.trim();
+  if (!q) return;
+  marcarAba("");
+  mostrarSecao("secBusca");
+  comecarLista({ modo: "search", q, alvo: $("gradeBusca") });
+};
+
+async function carregarInscricoes() {
+  try {
+    const { items } = await chamar({ action: "subs" });
+    inscritos = new Map(items.map((c) => [c.channel_id, c]));
+    renderInscricoes();
+  } catch (e) {
+    const dica = e.message === "Failed to fetch"
+      ? " (o navegador bloqueou a conexão com o servidor. Abra este arquivo direto no Chrome ou publique no Netlify, e não numa pré-visualização)"
+      : "";
+    setStatus("Erro ao carregar inscrições: " + e.message + dica);
+  }
+}
+
+carregarInscricoes();
+irParaInicio();
+</script>
+</body>
+</html>
